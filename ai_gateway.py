@@ -6,7 +6,7 @@ import re
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError
 
-def gemini(prompt, transport=urlopen):
+def gemini(prompt, transport=urlopen, schema=None):
     if os.environ.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
         raise RuntimeError("Confirm a free-tier-only project before enabling Gemini")
     key = os.environ.get("GEMINI_API_KEY")
@@ -15,6 +15,8 @@ def gemini(prompt, transport=urlopen):
         raise RuntimeError("Gemini key and verified free-tier model required")
     body = {"contents":[{"parts":[{"text":prompt}]}],
             "generationConfig":{"maxOutputTokens":512,"responseMimeType":"application/json"}}
+    if schema is not None:
+        body["generationConfig"]["responseSchema"]=schema
     req = Request("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",
                   data=json.dumps(body).encode(), headers={"Content-Type":"application/json","x-goog-api-key":key},method="POST")
     try:

@@ -12,7 +12,8 @@ from skill_execution import prompt,validate
 def gemini_skill(call=None,sleep=time.sleep):
     if call is None:
         from ai_gateway import gemini
-        call=gemini
+        schema={"type":"OBJECT","properties":{k:{"type":"ARRAY","items":{"type":"STRING"}} for k in ("matched","missing")},"required":["matched","missing"]}
+        call=lambda text:gemini(text,schema=schema)
     for attempt in range(2):
         try:
             return validate("gemini",call(prompt())["answer"])

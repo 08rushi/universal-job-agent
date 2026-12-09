@@ -106,3 +106,6 @@ Added live_skill.py with at most two Gemini attempts on TimeoutError, restricted
 
 ## Provider diagnostics and parsing
 Added strict fenced JSON parsing and allowlisted diagnostics. Full suite 40 tests passed before diagnostic allowlist expansion; targeted tests rerun. Live Antigravity skill validated 50 percent; Gemini returned ValueError, exact cause remains unknown. Skill quota integration pending.
+
+## Gemini structured output and dynamic skill validation
+Gemini responseSchema enforced; live synthetic skill validated 50 percent. Dynamic explicit skill lists supported by local prompt and validator, not yet wired into live adapters. No candidate data sent. Shared skill quota integration pending.
