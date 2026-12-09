@@ -18,6 +18,10 @@ class AssistedTests(unittest.TestCase):
         self.assertTrue(q.enqueue(self.job,self.profile))
         self.key=q.allocate("gemini",self.profile)["job_key"]
         self.a=Assisted(self.db)
+        self.fields=[dict(index=0,name="email",type="email",visible=True,disabled=False,required=True,label="Email",group="",options=[],choice=None)]
+        self.answers={"email":"fixture@example.invalid"}
+        self.resume=self.db.parent/"valid.pdf"
+        self.resume.write_bytes(b"%PDF-fixture")
     def test_permissions(self):
         self.assertEqual(permission(self.job["url"])["mode"],"assisted")
         self.assertFalse(permission(self.job["url"])["automatic"])
@@ -26,7 +30,8 @@ class AssistedTests(unittest.TestCase):
     def test_handoff_and_attestation(self):
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"chatgpt")
-        self.a.begin(self.key,"gemini")
+        token=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)["preparation_token"]
+        self.a.begin(self.key,"gemini",token,reviewed=True)
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"gemini")
         result=self.a.attest(self.key,"gemini","synthetic receipt")
@@ -39,7 +44,7 @@ class AssistedTests(unittest.TestCase):
         path=self.db.parent/"resume.pdf"
         path.write_bytes(b"invalid")
         with self.assertRaises(ValueError):
-            self.a.prepare(self.key,"gemini",self.profile,{},path,[])
+            self.a.prepare(self.key,"gemini",self.profile,self.answers,path,self.fields)
         path.write_bytes(b"%PDF-fixture")
-        result=self.a.prepare(self.key,"gemini",self.profile,{},path,[])
+        result=self.a.prepare(self.key,"gemini",self.profile,self.answers,path,self.fields)
         self.assertFalse(result["submitted"])

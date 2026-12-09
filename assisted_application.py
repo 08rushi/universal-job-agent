@@ -1,5 +1,7 @@
 """Candidate-operated handoff, with durable ownership and explicit attestation."""
 import json
+import secrets
+import time
 from pathlib import Path
 from hashlib import sha256
 from contextlib import closing
@@ -16,6 +18,7 @@ class Assisted:
                 job_key TEXT PRIMARY KEY REFERENCES jobs(job_key),
                 agent TEXT NOT NULL, state TEXT NOT NULL,
                 evidence_hash TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+            db.execute("CREATE TABLE IF NOT EXISTS assisted_preparations(job_key TEXT PRIMARY KEY REFERENCES jobs(job_key), agent TEXT NOT NULL, token_hash TEXT NOT NULL, payload_hash TEXT NOT NULL, expires INTEGER NOT NULL)")
     def prepare(self,key,agent,profile,answers,resume,fields):
         with closing(self.ledger.connect()) as db:
             row=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
@@ -35,21 +38,36 @@ class Assisted:
         if (path.suffix.lower()==".pdf" and header!=b"%PDF-") or (path.suffix.lower()==".docx" and not header.startswith(b"PK")):
             raise ValueError("Resume format mismatch")
         result=plan(fields,policy["portal"],answers,path)
-        return {"job_key":key,"agent":agent,"url":job["url"],"company":job["company"],
+        if not fields or not result["actions"]:
+            raise ValueError("Nonempty inspected form and mapped answers required")
+        token=secrets.token_urlsafe(32)
+        with closing(self.ledger.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            current=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
+            if current!=row:
+                raise ValueError("Reservation changed")
+            db.execute("INSERT OR REPLACE INTO assisted_preparations VALUES(?,?,?,?,?)",(key,agent,sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest(),int(time.time())+600))
+        return {"preparation_token":token,"job_key":key,"agent":agent,"url":job["url"],"company":job["company"],
                 "title":job["title"],"plan":result,"mode":"assisted","submitted":False}
-    def begin(self,key,agent):
+    def begin(self,key,agent,token=None,*,reviewed=False):
         """Reserve a candidate-operated handoff before opening the application."""
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
             row=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
             if not row or row[2]!=agent or row[1] not in ("reserved","prepared"):
                 raise ValueError("Owned reservation required")
+            if reviewed is not True or not isinstance(token,str):
+                raise ValueError("Explicit review and preparation token required")
+            prepared=db.execute("SELECT token_hash,payload_hash,expires FROM assisted_preparations WHERE job_key=? AND agent=?",(key,agent)).fetchone()
+            if not prepared or prepared[2]<time.time() or prepared[:2]!=(sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest()):
+                raise ValueError("Preparation missing, changed or expired")
             if permission(json.loads(row[0])["url"])["mode"]!="assisted":
                 raise ValueError("Manual-only portal")
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='simulated_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
                 raise ValueError("Existing simulation requires review")
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
+            db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
             db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
         return {"state":"handed_off","submitted":False}
