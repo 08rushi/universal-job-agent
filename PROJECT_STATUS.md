@@ -100,3 +100,6 @@ Added explicit opt-in provider_cli.py and tests. All 35 tests passed. Live coord
 
 ## Synthetic shared skill contract
 Added skill_execution.py and tests; 37 tests passed. Fixed fictional skill fixture validates exact matched/missing evidence and computes 50% below 55% threshold. Gemini live skill call timed out; no successful live skill execution claimed. Antigravity and ChatGPT skill transport still pending. No real candidate data sent.
+
+## Live synthetic skill adapters
+Added live_skill.py with at most two Gemini attempts on TimeoutError, restricted Antigravity subprocess environment, structured failure output and interactive ChatGPT validation. 39 tests passed. Interactive ChatGPT fixture validated 50%; Gemini live skill returned RuntimeError, Antigravity returned JSONDecodeError. Neither live skill is verified. Error diagnostics need refinement; no production task allocation or candidate data transmission. Skill calls are separate from probe budget ledger.

@@ -1,0 +1,54 @@
+"""Explicit synthetic skill execution, bounded retries, no candidate data."""
+import argparse
+import json
+import os
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+from skill_execution import prompt,validate
+
+def gemini_skill(call=None,sleep=time.sleep):
+    if call is None:
+        from ai_gateway import gemini
+        call=gemini
+    for attempt in range(2):
+        try:
+            return validate("gemini",call(prompt())["answer"])
+        except TimeoutError:
+            if attempt:
+                raise
+            sleep(2)
+
+def antigravity_skill(run=subprocess.run):
+    exe=Path(os.environ["LOCALAPPDATA"])/"agy"/"bin"/"agy.exe"
+    env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","PATH","PATHEXT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA","HOMEDRIVE","HOMEPATH","USERNAME","COMSPEC"}}
+    args=[str(exe),"--sandbox","--disable-slash-commands","--model","gemini-4-hydrogen-low","--output-format","json","--print-timeout","90s","--print",prompt()]
+    with tempfile.TemporaryDirectory(prefix="job-agent-skill-") as cwd:
+        result=run(args,cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8",timeout=120,check=False)
+    if result.returncode:
+        raise RuntimeError("Antigravity skill failed")
+    data=json.loads(result.stdout)
+    if data.get("status")!="SUCCESS":
+        raise RuntimeError("Antigravity skill failed")
+    return validate("antigravity",json.loads(data["response"]))
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("provider",choices=["gemini","antigravity","chatgpt"])
+    p.add_argument("--response")
+    a=p.parse_args()
+    try:
+        if a.provider=="chatgpt":
+            result=validate("chatgpt",json.loads(a.response or "null"))
+            result["transport"]="interactive_unverified_origin"
+        else:
+            result=(gemini_skill if a.provider=="gemini" else antigravity_skill)()
+            result["transport"]="live"
+        print(json.dumps(result))
+    except Exception as exc:
+        print(json.dumps({"provider":a.provider,"state":"failed","error_type":type(exc).__name__}))
+        raise SystemExit(1)
+
+if __name__=="__main__":
+    main()
