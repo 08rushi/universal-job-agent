@@ -16,9 +16,12 @@ def gemini_skill(call=None,sleep=time.sleep,coordinator=None,fixture=None):
         from ai_gateway import gemini
         schema={"type":"OBJECT","properties":{k:{"type":"ARRAY","items":{"type":"STRING"}} for k in ("matched","missing")},"required":["matched","missing"]}
         call=lambda text:gemini(text,schema=schema)
+    request=prompt(fixture)
+    def operation():
+        response=call(request)
+        return {**validate("gemini",response["answer"],fixture),"usage":response.get("usage",{})}
     for attempt in range(2):
         try:
-            operation=lambda:validate("gemini",call(prompt(fixture))["answer"],fixture)
             return coordinator.execute_attempt("gemini",operation) if coordinator else operation()
         except TimeoutError:
             if attempt:
@@ -36,6 +39,7 @@ def antigravity_skill(run=None,coordinator=None,fixture=None):
     if run is None:
         run=subprocess.run
         coordinator=coordinator or Coordinator("private/provider_runs.sqlite")
+    prompt(fixture)
     operation=lambda:_antigravity_skill(run,fixture)
     return coordinator.execute_attempt("antigravity",operation) if coordinator else operation()
 
@@ -50,7 +54,7 @@ def _antigravity_skill(run,fixture):
     data=json.loads(result.stdout)
     if data.get("status")!="SUCCESS":
         raise RuntimeError("Antigravity skill failed")
-    return validate("antigravity",parse_response(data["response"]),fixture)
+    return {**validate("antigravity",parse_response(data["response"]),fixture),"usage":data.get("usage",{})}
 
 def safe_error(exc):
     message=str(exc)

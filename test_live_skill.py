@@ -38,6 +38,7 @@ class LiveSkillTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             c=Coordinator(Path(tmp)/"runs.sqlite")
             fixture={"candidate_skills":["react"],"required_skills":["react"]}
-            call=Mock(return_value={"answer":{"matched":["react"],"missing":[]}})
+            call=Mock(return_value={"answer":{"matched":["react"],"missing":[]},"usage":{"totalTokenCount":20,"secret":"redact"}})
             self.assertEqual(gemini_skill(call,coordinator=c,fixture=fixture)["score"],1)
             self.assertEqual(c.history()[0]["state"],"response_validated")
+            self.assertEqual(c.history()[0]["usage"],{"totalTokenCount":20})

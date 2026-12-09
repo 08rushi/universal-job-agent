@@ -37,7 +37,7 @@ class Coordinator:
     def finish_attempt(self,run_id,state,usage=None):
         if state not in {"failed","response_validated","bridge_only"}:
             raise ValueError("Invalid attempt state")
-        raw=usage or {}
+        raw=usage if isinstance(usage,dict) else {}
         safe={k:v for k,v in raw.items() if k in ("input_tokens","output_tokens","total_tokens","promptTokenCount","candidatesTokenCount","totalTokenCount") and type(v)==int and v>=0}
         with closing(self.connect()) as db, db:
             changed=db.execute("UPDATE provider_runs SET state=?,usage=? WHERE id=? AND state='in_flight'",(state,json.dumps(safe),run_id)).rowcount
@@ -54,7 +54,7 @@ class Coordinator:
         except Exception:
             self.finish_attempt(run_id,"failed")
             raise
-        self.finish_attempt(run_id,"bridge_only" if provider=="chatgpt" else "response_validated")
+        self.finish_attempt(run_id,"bridge_only" if provider=="chatgpt" else "response_validated",result.get("usage") if isinstance(result,dict) else None)
         return result
 
     def run(self,provider,adapter=None):
