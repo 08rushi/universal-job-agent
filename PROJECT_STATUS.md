@@ -36,3 +36,8 @@
 - Persistent SQLite queue shares existing ledger claims; atomic allocation by agent, priority and skill score; daily cap 15 reservations per agent in IST. Exact URL and requisition deduplication only.
 - CLI: python queue_cli.py --profile private/profile.json --results private/discovery.json --allocate chatgpt
 - Eleven unit tests passed including concurrent allocation. No submission, remote worker connection, fuzzy deduplication, status transitions or cross-host queue service yet. Additional career sources pending.
+
+## Application execution foundation
+- Added explicit field mapping, missing/manual field review, local resume path check, owner-checked atomic state transitions and persistent audit history.
+- Dry-run completion is distinct from submission; no live transport or confirmation implemented. Resume check verifies existence and extension only, not contents. No personal answers persisted by execution module.
+- Thirteen tests passed including manual field handling, ownership, review recovery and repeated execution rejection. Portal adapters, retry policies, actual confirmation and CLI orchestration pending.
