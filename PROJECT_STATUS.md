@@ -57,3 +57,8 @@
 - Added explicit desktop OAuth setup with Gmail read-only scope, bounded metadata retrieval (30 days, up to 500 messages), subject-based classification and unique company/title matching. All events require review; no application status automatically changed. Message bodies and subjects not persisted.
 - Setup: install requirements-gmail.txt; enable Gmail API in Google Cloud, configure desktop OAuth client and place credentials at private/gmail_client.json; run python gmail_client.py --authorize, then python gmail_client.py. Tokens stay in ignored private directory. Desktop OAuth only; Android/headless setup pending.
 - Nineteen tests passed using synthetic mail. Google dependencies not installed in checked Python environment; live OAuth and sync unverified. No email sent or accessed. Follow-up drafting and report integration pending.
+
+## Daily reporting foundation
+- Persisted per-run discovery metrics and added IST daily consolidated and per-agent JSON reports. Run python reporting.py --db private/jobs.sqlite; outputs under ignored reports/YYYY-MM-DD/.
+- Reports include reservation and submission shortfalls, job details, source, current state, within-run duplicates, errors and unverified daily email hints. Unknown contacts/application URLs remain null. Discovery counts are observations, not globally unique counts; historical states are current snapshots. Older runs lack metrics. No automatic delivery or live submission.
+- Twenty tests passed including synthetic report generation logic. Daily scheduler and Android deployment pending.

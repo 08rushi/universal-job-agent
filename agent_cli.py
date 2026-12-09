@@ -7,6 +7,7 @@ from profile import load_profile
 from discovery.sources import JsonSource, GreenhouseSource
 from discovery.pipeline import discover
 from application_queue import ApplicationQueue
+from reporting import record_summary
 
 def run(agent,profile,sources,db,limit=None):
     if agent not in CONFIG["agents"]:
@@ -24,7 +25,9 @@ def run(agent,profile,sources,db,limit=None):
             break
         reserved.append({"job_key":item["job_key"],"company":item["job"]["company"],"title":item["job"]["title"],"url":item["job"]["url"]})
     queue.ledger.record_run(agent,"dry-run")
-    return {"agent":agent,"discovered":len(result["jobs"]),"eligible":sum(r["eligible"] for r in result["jobs"]),"enqueued":added,"reserved":reserved,"reservation_shortfall":target-len(reserved),"submitted":0,"errors":result["errors"],"mode":"dry-run"}
+    summary={"duplicates":result["duplicates"],"agent":agent,"discovered":len(result["jobs"]),"eligible":sum(r["eligible"] for r in result["jobs"]),"enqueued":added,"reserved":reserved,"reservation_shortfall":target-len(reserved),"submitted":0,"errors":result["errors"],"mode":"dry-run"}
+    record_summary(db,summary)
+    return summary
 
 def main():
     p=argparse.ArgumentParser()

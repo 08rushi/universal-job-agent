@@ -1,0 +1,57 @@
+"""Daily IST reports. No reservation or email hint counts as a submission."""
+import argparse
+import json
+from pathlib import Path
+from datetime import datetime,date,time,timedelta,timezone
+from contextlib import closing
+from application_queue import ApplicationQueue
+from gmail_tracking import MailTracker
+from engine import CONFIG
+
+IST=timezone(timedelta(hours=5,minutes=30))
+def record_summary(db,result):
+    with closing(ApplicationQueue(db).ledger.connect()) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS run_metrics (id INTEGER PRIMARY KEY, day TEXT, agent TEXT, payload TEXT)")
+        metrics={k:result[k] for k in ("discovered","eligible","enqueued","errors","duplicates")}
+        conn.execute("INSERT INTO run_metrics(day,agent,payload) VALUES(?,?,?)",(datetime.now(IST).date().isoformat(),result["agent"],json.dumps(metrics)))
+
+def build_report(db,day):
+    day=date.fromisoformat(day)
+    start=datetime.combine(day,time.min,IST)
+    end=start+timedelta(days=1)
+    queue=ApplicationQueue(db)
+    MailTracker(db)
+    with closing(queue.ledger.connect()) as conn, conn:
+        conn.execute("CREATE TABLE IF NOT EXISTS run_metrics (id INTEGER PRIMARY KEY, day TEXT, agent TEXT, payload TEXT)")
+        conn.execute("BEGIN")
+        rows=conn.execute("SELECT agent,payload,state FROM application_queue WHERE allocation_day=? ORDER BY agent,job_key",(day.isoformat(),)).fetchall()
+        metrics=conn.execute("SELECT agent,payload FROM run_metrics WHERE day=?",(day.isoformat(),)).fetchall()
+        mail=conn.execute("SELECT category,job_key IS NOT NULL,count(*) FROM mail_events WHERE received_ms>=? AND received_ms<? GROUP BY category,job_key IS NOT NULL",(int(start.timestamp()*1000),int(end.timestamp()*1000))).fetchall()
+    agents={}
+    for agent in CONFIG["agents"]:
+        jobs=[]
+        for owner,payload,state in rows:
+            if owner!=agent:
+                continue
+            j=json.loads(payload)
+            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":None,"recruiter_email":None,"recruiter_phone":None,"current_state":state})
+        runs=[json.loads(p) for a,p in metrics if a==agent]
+        agents[agent]={"reserved":len(jobs),"submitted":0,"reservation_shortfall":max(0,CONFIG["daily_target_per_agent"]-len(jobs)),"submission_shortfall":CONFIG["daily_target_per_agent"],"run_count":len(runs),"discovered_observations":sum(r["discovered"] for r in runs) if runs else None,"eligible_observations":sum(r["eligible"] for r in runs) if runs else None,"duplicates_within_runs":sum(r["duplicates"] for r in runs) if runs else None,"errors":[e for r in runs for e in r["errors"]],"jobs":jobs}
+    return {"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":0,"submission_shortfall":len(agents)*CONFIG["daily_target_per_agent"]},"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Live submission is not implemented."]}
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--db",default="private/jobs.sqlite")
+    p.add_argument("--date",default=datetime.now(IST).date().isoformat())
+    p.add_argument("--output",default="reports")
+    a=p.parse_args()
+    if not Path(a.db).is_file():
+        p.error("Database does not exist")
+    report=build_report(a.db,a.date)
+    folder=Path(a.output)/report["date"]
+    folder.mkdir(parents=True,exist_ok=True)
+    for name,data in [("consolidated",report),*[(k,{"date":report["date"],"agent":k,**v}) for k,v in report["agents"].items()]]:
+        (folder/(name+".json")).write_text(json.dumps(data,indent=2,ensure_ascii=False),encoding="utf-8")
+    print(str(folder))
+if __name__=="__main__":
+    main()
