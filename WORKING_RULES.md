@@ -8,3 +8,10 @@
 - Use GitHub PR events and notifications for review, changes requested, merge, and check failure. A runner must be explicitly connected to invoke an agent on those events. Until verified, use GitHub notifications and a human relay. Acknowledge on the next active check, escalate unresolved blockers to the lead, and pick up independent approved work.
 - Report in one line: task, status, SHA or PR, checks, blocker or next action. Put substantive review findings in PR comments with file and line. Use bounded commands and concise output; stop when acceptance checks pass.
 - Consult ARCHITECTURE_RULES.md for data handling, product constraints and the submission gate. Keep secrets, private data and generated run artifacts out of Git. Escalate scope, cost and permission decisions to the owner.
+
+## Dispatch and completion
+
+- GPT 2 owns assignment and review routing. Keep one active implementation task per agent, plus independent reviews. Use existing branches for open PRs and the documented naming convention for new work.
+- Track READY, IN PROGRESS, REVIEW, CHANGES REQUESTED, APPROVED, MERGED or BLOCKED in the task PR or linked issue. On approval the author records verification and the next candidate. After merge the lead reconciles the central list, and the author takes the next assigned task from fresh develop.
+- Route requests to the active session promptly. During review or a runner outage, work on independent assigned tasks. Continuous event dispatch requires verified runners and credentials. Until then the handoff uses GitHub notifications and a human relay.
+- Use short updates and bounded tool output. Read only task-relevant code once orientation is complete. Preserve full evidence only where needed to reproduce a result. Ask for an owner decision when authorization, privacy, cost or product scope is unresolved.
