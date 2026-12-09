@@ -40,7 +40,8 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--probe",action="store_true",required=True)
     parser.parse_args()
-    print(json.dumps(probe()))
+    from coordination import Coordinator
+    print(json.dumps(Coordinator("private/provider_runs.sqlite").run("gemini",probe)))
 
 if __name__=="__main__":
     main()
