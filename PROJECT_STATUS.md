@@ -62,3 +62,8 @@
 - Persisted per-run discovery metrics and added IST daily consolidated and per-agent JSON reports. Run python reporting.py --db private/jobs.sqlite; outputs under ignored reports/YYYY-MM-DD/.
 - Reports include reservation and submission shortfalls, job details, source, current state, within-run duplicates, errors and unverified daily email hints. Unknown contacts/application URLs remain null. Discovery counts are observations, not globally unique counts; historical states are current snapshots. Older runs lack metrics. No automatic delivery or live submission.
 - Twenty tests passed including synthetic report generation logic. Daily scheduler and Android deployment pending.
+
+## Priority change: portal feasibility before scheduler
+- Added public Lever posting lookup with identity and hosted apply URL validation, and portal_check.py for Greenhouse/Lever inspection and unsupported portal handoff.
+- Live Palantir Lever board returned 308 listings; one posting lookup returned a verified hosted apply URL. 22 unit tests passed. No candidate data transmitted or application submitted.
+- Employer-authorized API credentials or permitted candidate browser workflows are required for actual submission. Prioritize end-to-end authorized application proof before scheduler/deployment. LinkedIn/Naukri/Indeed submission unsupported; no bypass. Resume and verified candidate answers still needed.
