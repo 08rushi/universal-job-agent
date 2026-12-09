@@ -34,6 +34,9 @@ class MailTracker:
             key=candidates[0] if len(candidates)==1 else None
             return db.execute("INSERT OR IGNORE INTO mail_events(message_id,thread_id,received_ms,category,job_key) VALUES(?,?,?,?,?)",
                 (message["id"],message.get("threadId"),int(message.get("internalDate",0)),category,key)).rowcount==1
+    def contains(self,message_id):
+        with closing(self.ledger.connect()) as db:
+            return db.execute("SELECT 1 FROM mail_events WHERE message_id=?",(message_id,)).fetchone() is not None
     def summary(self):
         with closing(self.ledger.connect()) as db:
             return [{"category":c,"matched":bool(m),"count":n} for c,m,n in db.execute("SELECT category,job_key IS NOT NULL,count(*) FROM mail_events GROUP BY category,job_key IS NOT NULL")]
