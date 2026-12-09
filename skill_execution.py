@@ -33,8 +33,8 @@ def validate(provider,result,fixture=None):
     return {"provider":provider,"score":score,"eligible":score>=0.55,"scope":"synthetic_skill_match_only" if fixture is FIXTURE else "skill_match_only"}
 
 def run_gemini():
-    from ai_gateway import gemini
-    return validate("gemini",gemini(prompt())["answer"])
+    from live_skill import gemini_skill
+    return gemini_skill()
 
 if __name__=="__main__":
     print(json.dumps(run_gemini()))

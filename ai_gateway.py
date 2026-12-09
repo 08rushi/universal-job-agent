@@ -3,10 +3,20 @@ import argparse
 import json
 import os
 import re
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError
 
-def gemini(prompt, transport=urlopen, schema=None):
+class NoRedirects(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def gemini(prompt, transport=None, schema=None):
+    if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>50000:
+        raise ValueError("Invalid provider prompt")
+    if transport is None:
+        from coordination import require_attempt
+        require_attempt("gemini")
+        transport=build_opener(NoRedirects()).open
     if os.environ.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
         raise RuntimeError("Confirm a free-tier-only project before enabling Gemini")
     key = os.environ.get("GEMINI_API_KEY")
@@ -21,9 +31,14 @@ def gemini(prompt, transport=urlopen, schema=None):
                   data=json.dumps(body).encode(), headers={"Content-Type":"application/json","x-goog-api-key":key},method="POST")
     try:
         with transport(req,timeout=30) as response:
-            result=json.loads(response.read(2_000_000))
+            raw=response.read(2_000_001)
+            if len(raw)>2_000_000:
+                raise ValueError("Provider response too large")
+            result=json.loads(raw)
     except HTTPError as exc:
         raise RuntimeError("Gemini HTTP "+str(exc.code)) from None
+    if not isinstance(result,dict) or not isinstance(result.get("candidates"),list) or not result["candidates"] or not isinstance(result["candidates"][0],dict):
+        raise ValueError("Invalid provider response")
     candidate=result["candidates"][0]
     if candidate.get("finishReason") != "STOP":
         raise RuntimeError("Incomplete model response")
@@ -40,7 +55,8 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--probe",action="store_true",required=True)
     parser.parse_args()
-    print(json.dumps(probe()))
+    from coordination import Coordinator
+    print(json.dumps(Coordinator().run("gemini",probe)))
 
 if __name__=="__main__":
     main()
