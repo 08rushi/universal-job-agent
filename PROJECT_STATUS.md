@@ -91,3 +91,6 @@ Gemini 3.1 Flash-Lite synthetic probe succeeded (19 tokens) with confirmed free-
 
 ## ChatGPT challenge bridge
 Added expiring single-use synthetic challenge and response validation backed by private SQLite. This is a local roundtrip protocol, not a provider-authenticated API or autonomous cloud transport. Scheduled task status retrieval returned action-not-found; cloud execution remains unverified. Updated provider manifest to distinguish live synthetic probes from pending cloud verification.
+
+## Synthetic provider coordination
+Added Coordinator with atomic per-provider IST daily attempt budgets (default one probe), durable run states, allowlisted usage counters, and failure isolation. ChatGPT responses remain bridge_only, not cloud-authenticated. Tests use fixtures; no new live provider calls. This is probe coordination only, not job allocation or provider-enforced quota monitoring.

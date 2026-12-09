@@ -1,0 +1,54 @@
+"""Persistent, quota-bounded coordination of synthetic provider probes."""
+from contextlib import closing
+from datetime import datetime, timezone, timedelta
+import sqlite3
+import json
+from pathlib import Path
+
+PROVIDERS=("gemini","antigravity","chatgpt")
+IST=timezone(timedelta(hours=5,minutes=30))
+
+class Coordinator:
+    def __init__(self,path,limits=None):
+        self.path=path
+        self.limits=dict(limits if limits is not None else {p:1 for p in PROVIDERS})
+        if set(self.limits)!=set(PROVIDERS) or any(type(v)!=int or v<0 for v in self.limits.values()):
+            raise ValueError("Invalid probe budgets")
+        Path(path).parent.mkdir(parents=True,exist_ok=True)
+        with closing(self.connect()) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS provider_runs (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL, usage TEXT)")
+    def connect(self):
+        return sqlite3.connect(self.path,timeout=15)
+    def run(self,provider,adapter=None):
+        if provider not in PROVIDERS:
+            raise ValueError("Unknown provider")
+        if adapter is None:
+            return {"provider":provider,"state":"unavailable"}
+        day=datetime.now(IST).date().isoformat()
+        with closing(self.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            count=db.execute("SELECT COUNT(*) FROM provider_runs WHERE provider=? AND day=?",(provider,day)).fetchone()[0]
+            if count>=self.limits[provider]:
+                return {"provider":provider,"state":"budget_exhausted"}
+            run_id=db.execute("INSERT INTO provider_runs(provider,day,state) VALUES (?,?,'in_flight')",(provider,day)).lastrowid
+        state="failed"
+        usage={}
+        try:
+            result=adapter()
+            if result.get("provider")!=provider or result.get("answer")!={"connection":"ok"}:
+                raise ValueError("Invalid provider response")
+            state="response_validated"
+            if provider=="chatgpt":
+                state="bridge_only"
+            raw=result.get("usage",{})
+            usage={k:v for k,v in raw.items() if k in ("input_tokens","output_tokens","total_tokens","promptTokenCount","candidatesTokenCount","totalTokenCount") and type(v)==int and v>=0}
+        except Exception:
+            state="failed"
+        with closing(self.connect()) as db, db:
+            db.execute("UPDATE provider_runs SET state=?,usage=? WHERE id=?",(state,json.dumps(usage),run_id))
+        return {"provider":provider,"state":state,"run_id":run_id,"usage":usage}
+    def history(self):
+        with closing(self.connect()) as db:
+            return [{"id":r[0],"provider":r[1],"day":r[2],"state":r[3],"usage":json.loads(r[4] or "{}")} for r in db.execute("SELECT id,provider,day,state,usage FROM provider_runs ORDER BY id")]
+    def run_all(self,adapters):
+        return [self.run(p,adapters.get(p)) for p in PROVIDERS]

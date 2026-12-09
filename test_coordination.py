@@ -1,0 +1,24 @@
+import tempfile
+import unittest
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from coordination import Coordinator
+
+def response(p):
+    return {"provider":p,"answer":{"connection":"ok"},"usage":{"total_tokens":10,"secret":"discard"}}
+
+class CoordinationTests(unittest.TestCase):
+    def test_isolation_and_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c=Coordinator(Path(tmp)/"runs.sqlite")
+            rows=c.run_all({"gemini":lambda:response("gemini"),"antigravity":lambda:response("wrong")})
+            self.assertEqual([r["state"] for r in rows],["response_validated","failed","unavailable"])
+            self.assertEqual(c.run("gemini",lambda:response("gemini"))["state"],"budget_exhausted")
+            self.assertEqual(c.history()[0]["usage"],{"total_tokens":10})
+            self.assertEqual(c.run("chatgpt",lambda:response("chatgpt"))["state"],"bridge_only")
+    def test_concurrent_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c=Coordinator(Path(tmp)/"runs.sqlite")
+            with ThreadPoolExecutor(max_workers=4) as pool:
+                rows=list(pool.map(lambda _:c.run("gemini",lambda:response("gemini")),range(4)))
+            self.assertEqual(sum(r["state"]=="response_validated" for r in rows),1)
