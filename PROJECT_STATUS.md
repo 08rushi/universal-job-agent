@@ -30,3 +30,9 @@
 - Nine unit tests passed; live Anthropic Greenhouse feed returned 681 raw listings after increasing response cap from 10 MB to 25 MB.
 - Run: python discover.py --profile private/profile.json --greenhouse anthropic Anthropic (or --json private/jobs.json).
 - Greenhouse descriptions are retained, not interpreted as verified skills/salary/employment. Unknown requirements remain ineligible. No live submissions. CLI returns JSON, not yet a persistent queue. Dynamic search, portal adapters, fuzzy dedup, and scheduler pending.
+
+## Analysis and queue milestone
+- Added review-only description hints for skills, experience, salary and employment; no inferred facts promoted to verified requirements.
+- Persistent SQLite queue shares existing ledger claims; atomic allocation by agent, priority and skill score; daily cap 15 reservations per agent in IST. Exact URL and requisition deduplication only.
+- CLI: python queue_cli.py --profile private/profile.json --results private/discovery.json --allocate chatgpt
+- Eleven unit tests passed including concurrent allocation. No submission, remote worker connection, fuzzy deduplication, status transitions or cross-host queue service yet. Additional career sources pending.
