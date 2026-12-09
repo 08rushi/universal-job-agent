@@ -94,3 +94,6 @@ Added expiring single-use synthetic challenge and response validation backed by 
 
 ## Synthetic provider coordination
 Added Coordinator with atomic per-provider IST daily attempt budgets (default one probe), durable run states, allowlisted usage counters, and failure isolation. ChatGPT responses remain bridge_only, not cloud-authenticated. Tests use fixtures; no new live provider calls. This is probe coordination only, not job allocation or provider-enforced quota monitoring.
+
+## Unified live provider CLI
+Added explicit opt-in provider_cli.py and tests. All 35 tests passed. Live coordinated Gemini and Antigravity probes validated on 2026-12-09, persisted run IDs 1 and 2 with 19 and 26469 total tokens respectively. ChatGPT unavailable without challenge response; scheduled cloud execution remains unverified. No candidate data intentionally transmitted or applications submitted.
