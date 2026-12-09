@@ -77,3 +77,8 @@
 - Added form schema extraction, conservative Lever/Greenhouse aliases, review queue for unknown controls, local-only text/select/radio/checkbox/file execution and native validation. PDF/DOCX extensions accepted; real synthetic DOCX attachment tested. No remote writes or submission.
 - Installed python-docx in private/browser_deps after initial missing dependency failure. All 24 tests passed. Live read-only planning: Lever HTTP 200, 77 controls, 59 review entries; Greenhouse HTTP 200, 35 controls, 35 review entries. Empty candidate answers produced zero actions on both.
 - Custom question semantics, explicit candidate answer mapping, PDF attachment test, multi-step workflow and submission permission/confirmation remain pending. Review entries include optional controls; readiness is conservative. Plan values contain candidate data and must remain private.
+
+## Submission lifecycle simulation
+- Added submission.py with durable simulated attempt reservation, owner validation, atomic duplicate prevention and simulated confirmation/unknown outcomes. Receipt hash only; no live transport, no genuine confirmation, no changes to actual application status or reporting counts.
+- 26 tests passed including concurrent attempt prevention and uncertain outcome handling. In-flight attempts remain blocked after interruption; reconciliation UI not implemented.
+- P0 acceptance remains a permitted real application using verified candidate details and resume. Do not mistake simulation for production submission.
