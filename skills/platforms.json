@@ -1,14 +1,14 @@
 {
   "chatgpt": {
     "agent": "chatgpt",
-    "connection": "not_configured"
+    "connection": "challenge_bridge_pending_cloud_verification"
   },
   "antigravity": {
     "agent": "antigravity",
-    "connection": "not_configured"
+    "connection": "live_synthetic_probe_verified"
   },
   "gemini": {
     "agent": "gemini",
-    "connection": "not_configured"
+    "connection": "live_synthetic_probe_verified"
   }
 }

@@ -88,3 +88,6 @@ Added Gemini HTTPS generateContent transport, explicit free-tier configuration g
 
 ## Live AI connectivity
 Gemini 3.1 Flash-Lite synthetic probe succeeded (19 tokens) with confirmed free-tier project. Antigravity CLI 1.5.27 account quota and model listing succeeded; headless synthetic probe using Gemini 4 Hydrogen Low returned SUCCESS (26618 tokens), API keys removed from child environment. Added isolated synthetic probe adapter and mocked tests. CLI warned plan mode ineffective with slash expansion disabled; sandbox is not a guarantee of isolation. No candidate data intentionally sent. ChatGPT Cloud and actual skill/task integration remain pending.
+
+## ChatGPT challenge bridge
+Added expiring single-use synthetic challenge and response validation backed by private SQLite. This is a local roundtrip protocol, not a provider-authenticated API or autonomous cloud transport. Scheduled task status retrieval returned action-not-found; cloud execution remains unverified. Updated provider manifest to distinguish live synthetic probes from pending cloud verification.
