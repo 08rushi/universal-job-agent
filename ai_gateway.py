@@ -14,6 +14,8 @@ def gemini(prompt, transport=None, schema=None):
     if not isinstance(prompt,str) or not prompt.strip() or len(prompt)>50000:
         raise ValueError("Invalid provider prompt")
     if transport is None:
+        from coordination import require_attempt
+        require_attempt("gemini")
         transport=build_opener(NoRedirects()).open
     if os.environ.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
         raise RuntimeError("Confirm a free-tier-only project before enabling Gemini")

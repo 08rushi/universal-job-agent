@@ -7,6 +7,9 @@ import subprocess
 import tempfile
 
 def generate(prompt,run=subprocess.run):
+    if run is subprocess.run:
+        from coordination import require_attempt
+        require_attempt("antigravity")
     exe=Path(os.environ["LOCALAPPDATA"])/"agy"/"bin"/"agy.exe"
     env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","PATH","PATHEXT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA","HOMEDRIVE","HOMEPATH","USERNAME","COMSPEC"}}
     args=[str(exe),"--sandbox","--disable-slash-commands",

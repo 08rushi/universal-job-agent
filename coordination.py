@@ -1,5 +1,6 @@
 """Persistent, quota-bounded coordination of synthetic provider probes."""
 from contextlib import closing
+from contextvars import ContextVar
 from datetime import datetime, timezone, timedelta
 import sqlite3
 import json
@@ -7,6 +8,12 @@ from pathlib import Path
 
 PROVIDERS=("gemini","antigravity","chatgpt")
 IST=timezone(timedelta(hours=5,minutes=30))
+
+_active_attempt=ContextVar("active_provider_attempt",default=None)
+
+def require_attempt(provider):
+    if _active_attempt.get()!=provider:
+        raise RuntimeError("Live transport requires a reserved provider attempt")
 
 class BudgetExhausted(RuntimeError):
     pass
@@ -50,7 +57,11 @@ class Coordinator:
         if run_id is None:
             raise BudgetExhausted("Provider daily attempt budget exhausted")
         try:
-            result=operation()
+            token=_active_attempt.set(provider)
+            try:
+                result=operation()
+            finally:
+                _active_attempt.reset(token)
             if not isinstance(result,dict) or result.get("provider")!=provider:
                 raise ValueError("Invalid provider response")
         except Exception:
@@ -70,7 +81,11 @@ class Coordinator:
         state="failed"
         usage={}
         try:
-            result=adapter()
+            token=_active_attempt.set(provider)
+            try:
+                result=adapter()
+            finally:
+                _active_attempt.reset(token)
             if result.get("provider")!=provider or result.get("answer")!={"connection":"ok"}:
                 raise ValueError("Invalid provider response")
             state="response_validated"

@@ -31,3 +31,22 @@ class CoordinationTests(unittest.TestCase):
             self.assertEqual(c.run("gemini",lambda:response("gemini"))["state"],"budget_exhausted")
             with self.assertRaises(ValueError):
                 c.reserve_attempt("unknown")
+
+    def test_transport_requires_active_attempt(self):
+        from coordination import require_attempt
+        from ai_gateway import gemini
+        from antigravity_gateway import generate
+        with self.assertRaisesRegex(RuntimeError,"reserved provider attempt"):
+            gemini("synthetic")
+        with self.assertRaisesRegex(RuntimeError,"reserved provider attempt"):
+            generate("synthetic")
+        with tempfile.TemporaryDirectory() as tmp:
+            c=Coordinator(Path(tmp)/"runs.sqlite")
+            def operation():
+                require_attempt("gemini")
+                with self.assertRaises(RuntimeError):
+                    require_attempt("antigravity")
+                return response("gemini")
+            self.assertEqual(c.execute_attempt("gemini",operation)["provider"],"gemini")
+            with self.assertRaises(RuntimeError):
+                require_attempt("gemini")
