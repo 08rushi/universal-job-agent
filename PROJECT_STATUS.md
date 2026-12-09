@@ -41,3 +41,9 @@
 - Added explicit field mapping, missing/manual field review, local resume path check, owner-checked atomic state transitions and persistent audit history.
 - Dry-run completion is distinct from submission; no live transport or confirmation implemented. Resume check verifies existence and extension only, not contents. No personal answers persisted by execution module.
 - Thirteen tests passed including manual field handling, ownership, review recovery and repeated execution rejection. Portal adapters, retry policies, actual confirmation and CLI orchestration pending.
+
+## Portal integration foundation
+- HTTPS portal routing for LinkedIn, Naukri, Indeed, Greenhouse, Lever and company sites. Only Greenhouse has a real read-only question adapter; other routes are manual placeholders.
+- Live Greenhouse question discovery returned 23 question groups from an Anthropic listing. All discovered questions require review; no form submission.
+- Outcome classifier distinguishes read retry, review, unknown submission and verified receipt; not wired to a live transport. No automatic retry of uncertain submissions.
+- Sixteen tests passed. Portal-specific authorization, submission adapters, field mapping and orchestration pending.
