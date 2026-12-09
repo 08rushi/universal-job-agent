@@ -2,6 +2,7 @@
 import argparse
 import json
 import os
+import re
 import subprocess
 import tempfile
 import time
@@ -20,6 +21,13 @@ def gemini_skill(call=None,sleep=time.sleep):
                 raise
             sleep(2)
 
+def parse_response(raw):
+    if not isinstance(raw,str):
+        raise ValueError("Expected response text")
+    raw=raw.strip()
+    fenced=re.fullmatch(r"```(?:json)?\s*(.*?)\s*```",raw,re.DOTALL|re.IGNORECASE)
+    return json.loads(fenced.group(1) if fenced else raw)
+
 def antigravity_skill(run=subprocess.run):
     exe=Path(os.environ["LOCALAPPDATA"])/"agy"/"bin"/"agy.exe"
     env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","PATH","PATHEXT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA","HOMEDRIVE","HOMEPATH","USERNAME","COMSPEC"}}
@@ -31,7 +39,15 @@ def antigravity_skill(run=subprocess.run):
     data=json.loads(result.stdout)
     if data.get("status")!="SUCCESS":
         raise RuntimeError("Antigravity skill failed")
-    return validate("antigravity",json.loads(data["response"]))
+    return validate("antigravity",parse_response(data["response"]))
+
+def safe_error(exc):
+    message=str(exc)
+    if re.fullmatch(r"Gemini HTTP [0-9]{3}",message) or message in {"Incomplete model response","Confirm a free-tier-only project before enabling Gemini","Gemini key and verified free-tier model required","Antigravity skill failed","Invalid response schema","Incorrect skill evidence","Unknown provider"}:
+        return message
+    if isinstance(exc,json.JSONDecodeError):
+        return "Invalid JSON at character "+str(exc.pos)
+    return type(exc).__name__
 
 def main():
     p=argparse.ArgumentParser()
@@ -47,7 +63,7 @@ def main():
             result["transport"]="live"
         print(json.dumps(result))
     except Exception as exc:
-        print(json.dumps({"provider":a.provider,"state":"failed","error_type":type(exc).__name__}))
+        print(json.dumps({"provider":a.provider,"state":"failed","error_type":type(exc).__name__,"diagnostic":safe_error(exc)}))
         raise SystemExit(1)
 
 if __name__=="__main__":

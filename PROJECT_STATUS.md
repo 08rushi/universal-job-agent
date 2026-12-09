@@ -103,3 +103,6 @@ Added skill_execution.py and tests; 37 tests passed. Fixed fictional skill fixtu
 
 ## Live synthetic skill adapters
 Added live_skill.py with at most two Gemini attempts on TimeoutError, restricted Antigravity subprocess environment, structured failure output and interactive ChatGPT validation. 39 tests passed. Interactive ChatGPT fixture validated 50%; Gemini live skill returned RuntimeError, Antigravity returned JSONDecodeError. Neither live skill is verified. Error diagnostics need refinement; no production task allocation or candidate data transmission. Skill calls are separate from probe budget ledger.
+
+## Provider diagnostics and parsing
+Added strict fenced JSON parsing and allowlisted diagnostics. Full suite 40 tests passed before diagnostic allowlist expansion; targeted tests rerun. Live Antigravity skill validated 50 percent; Gemini returned ValueError, exact cause remains unknown. Skill quota integration pending.

@@ -12,3 +12,9 @@ class LiveSkillTests(unittest.TestCase):
         with self.assertRaises(TimeoutError):
             gemini_skill(call,lambda _:None)
         self.assertEqual(call.call_count,2)
+
+    def test_fenced_response(self):
+        from live_skill import parse_response,safe_error
+        self.assertEqual(parse_response('```json\n{"matched":[]}\n```'),{"matched":[]})
+        self.assertEqual(safe_error(RuntimeError("Gemini HTTP 429")),"Gemini HTTP 429")
+        self.assertEqual(safe_error(RuntimeError("secret")),"RuntimeError")
