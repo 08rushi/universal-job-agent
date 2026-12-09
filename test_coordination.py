@@ -22,3 +22,12 @@ class CoordinationTests(unittest.TestCase):
             with ThreadPoolExecutor(max_workers=4) as pool:
                 rows=list(pool.map(lambda _:c.run("gemini",lambda:response("gemini")),range(4)))
             self.assertEqual(sum(r["state"]=="response_validated" for r in rows),1)
+
+    def test_shared_attempt_budget(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            c=Coordinator(Path(tmp)/"runs.sqlite")
+            self.assertIsNotNone(c.reserve_attempt("gemini"))
+            self.assertIsNone(c.reserve_attempt("gemini"))
+            self.assertEqual(c.run("gemini",lambda:response("gemini"))["state"],"budget_exhausted")
+            with self.assertRaises(ValueError):
+                c.reserve_attempt("unknown")

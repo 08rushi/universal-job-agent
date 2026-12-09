@@ -19,18 +19,26 @@ class Coordinator:
             db.execute("CREATE TABLE IF NOT EXISTS provider_runs (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL, usage TEXT)")
     def connect(self):
         return sqlite3.connect(self.path,timeout=15)
-    def run(self,provider,adapter=None):
+    def reserve_attempt(self,provider):
+        """Atomically reserve one provider attempt, including failed attempts."""
         if provider not in PROVIDERS:
             raise ValueError("Unknown provider")
-        if adapter is None:
-            return {"provider":provider,"state":"unavailable"}
         day=datetime.now(IST).date().isoformat()
         with closing(self.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
             count=db.execute("SELECT COUNT(*) FROM provider_runs WHERE provider=? AND day=?",(provider,day)).fetchone()[0]
             if count>=self.limits[provider]:
-                return {"provider":provider,"state":"budget_exhausted"}
+                return None
             run_id=db.execute("INSERT INTO provider_runs(provider,day,state) VALUES (?,?,'in_flight')",(provider,day)).lastrowid
+        return run_id
+    def run(self,provider,adapter=None):
+        if provider not in PROVIDERS:
+            raise ValueError("Unknown provider")
+        if adapter is None:
+            return {"provider":provider,"state":"unavailable"}
+        run_id=self.reserve_attempt(provider)
+        if run_id is None:
+            return {"provider":provider,"state":"budget_exhausted"}
         state="failed"
         usage={}
         try:
