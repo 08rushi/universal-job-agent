@@ -33,3 +33,6 @@ Owner authorized stacked L05 branch. Single-host scheduler uses canonical privat
 
 ## L06 evidence
 Owner authorized stacked L06. Atomic local token replacement, bounded rolling Gmail scan skipping known IDs, repeated pagination guard, local explicit message matching/dismissal and draft-only follow-up, reviewed hints and separate simulation states in reports. 75/75 tests passed. No live OAuth, Gmail History API cursor, AI email classification, send scope, verified recruiter contacts or employer confirmation. Single mailbox only; token remains local plaintext, Windows ACL/encryption not verified. Subject heuristics and manual matching are not proof of submission. Draft recipient deliberately unset. No mail sent.
+`n
+## P0 submission pilot - partial review
+P0.03 fail-closed registry; P0.04 local candidate handoff API; P0.05 existing form mapping and resume signature/size checks (not full file validation); P0.06 candidate-reported receipt hash only; P0.07 same-ledger ownership and duplicate protection. P0.08 blocked: no permitted automatic transport verified. No live vacancy or submission, no employer verification, no UI/CLI handoff integration. Preparation is advisory and not bound to begin. 78 tests passed. Existing simulation attempts require review before handoff. No private data committed.
