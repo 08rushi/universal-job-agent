@@ -52,3 +52,8 @@
 - Added portable SKILL.md, platform identity manifest and provider-neutral CLI joining discovery, screening, queue reservation and run summary.
 - Run from repo root: python agent_cli.py --agent chatgpt --profile private/profile.json --json private/jobs.json
 - Seventeen tests passed, including shared database duplicate prevention across agent labels. No native platform installation, API authentication or remote worker connectivity verified. CLI runs locally and does not invoke AI platforms or submit applications. Daily scheduling and shared discovery cache pending.
+
+## Gmail tracking foundation
+- Added explicit desktop OAuth setup with Gmail read-only scope, bounded metadata retrieval (30 days, up to 500 messages), subject-based classification and unique company/title matching. All events require review; no application status automatically changed. Message bodies and subjects not persisted.
+- Setup: install requirements-gmail.txt; enable Gmail API in Google Cloud, configure desktop OAuth client and place credentials at private/gmail_client.json; run python gmail_client.py --authorize, then python gmail_client.py. Tokens stay in ignored private directory. Desktop OAuth only; Android/headless setup pending.
+- Nineteen tests passed using synthetic mail. Google dependencies not installed in checked Python environment; live OAuth and sync unverified. No email sent or accessed. Follow-up drafting and report integration pending.
