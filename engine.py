@@ -1,4 +1,5 @@
 """Local-first job ledger. No live submission transport."""
+from profile import normalize_skill
 import sqlite3
 import json
 from pathlib import Path
@@ -13,7 +14,7 @@ def canonical(url):
     return urlunsplit((u.scheme.lower(), u.netloc.lower(), u.path.rstrip("/") or "/", u.query, ""))
 
 def match(skills, required):
-    normalize = lambda xs: {x.strip().casefold() for x in xs if x.strip()}
+    normalize = lambda xs: {normalize_skill(x) for x in xs if x.strip()}
     required = normalize(required)
     return len(normalize(skills) & required) / len(required) if required else None
 

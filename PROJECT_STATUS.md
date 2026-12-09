@@ -18,3 +18,9 @@
 - Added explicit JSON profile validation, skill aliases and experience eligibility helper. Not yet wired into ledger claims or CLI. PDF parsing pending.
 - Six unit tests passed. Keep real profile under private/; example intentionally empty.
 - Cross-host coordination, cross-portal identity, salary/location filtering and live applications remain pending.
+
+## Independent repository: screening milestone
+- Source of truth: 08rushi/universal-job-agent, develop. Do not modify universal-ai-memory.
+- Added resume extraction for PDF/DOCX/TXT and review-required skill suggestions; experience is never inferred. TXT tested; PDF/DOCX dependency installation and format tests pending.
+- Added screening and reservation helper, alias-aware ledger matching, full-time and salary checks, location priority and shared employer requisition identity. Unknown salary excluded from automatic reservation; cross-portal dedup requires a shared verified requisition ID. Global scheduling and CLI integration pending.
+- Eight unit tests passed. No live applications or external memory calls.
