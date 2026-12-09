@@ -1,0 +1,21 @@
+{
+  "timezone": "Asia/Kolkata",
+  "schedule": "08:00",
+  "minimum_skill_match": 0.55,
+  "priority_locations": [
+    "Pune",
+    "fully remote"
+  ],
+  "fallback": "worldwide",
+  "minimum_salary_inr": 1000000,
+  "experience_preference_years": 3,
+  "agents": [
+    "chatgpt",
+    "antigravity",
+    "gemini"
+  ],
+  "daily_target_per_agent": 15,
+  "hosting_budget_inr": 0,
+  "primary_host": "android",
+  "live_submission": false
+}
