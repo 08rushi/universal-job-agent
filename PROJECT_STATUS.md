@@ -82,3 +82,6 @@
 - Added submission.py with durable simulated attempt reservation, owner validation, atomic duplicate prevention and simulated confirmation/unknown outcomes. Receipt hash only; no live transport, no genuine confirmation, no changes to actual application status or reporting counts.
 - 26 tests passed including concurrent attempt prevention and uncertain outcome handling. In-flight attempts remain blocked after interruption; reconciliation UI not implemented.
 - P0 acceptance remains a permitted real application using verified candidate details and resume. Do not mistake simulation for production submission.
+
+## AI gateway phase 1
+Added Gemini HTTPS generateContent transport, explicit free-tier configuration gate, synthetic connectivity probe and token usage metadata. Two mocked tests; 28 total tests passed. No API credentials detected; no live model call, no billing verification, no candidate data sent. Antigravity CLI and OpenAI connection pending. Free-tier confirmation is operator attestation, not a provider-enforced spending cap.

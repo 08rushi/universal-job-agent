@@ -1,0 +1,44 @@
+"""Real Gemini transport; fail closed until free-tier configuration is confirmed."""
+import argparse
+import json
+import os
+import re
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError
+
+def gemini(prompt, transport=urlopen):
+    if os.environ.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
+        raise RuntimeError("Confirm a free-tier-only project before enabling Gemini")
+    key = os.environ.get("GEMINI_API_KEY")
+    model = os.environ.get("JOB_AGENT_GEMINI_MODEL", "")
+    if not key or not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", model):
+        raise RuntimeError("Gemini key and verified free-tier model required")
+    body = {"contents":[{"parts":[{"text":prompt}]}],
+            "generationConfig":{"maxOutputTokens":512,"responseMimeType":"application/json"}}
+    req = Request("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",
+                  data=json.dumps(body).encode(), headers={"Content-Type":"application/json","x-goog-api-key":key},method="POST")
+    try:
+        with transport(req,timeout=30) as response:
+            result=json.loads(response.read(2_000_000))
+    except HTTPError as exc:
+        raise RuntimeError("Gemini HTTP "+str(exc.code)) from None
+    candidate=result["candidates"][0]
+    if candidate.get("finishReason") != "STOP":
+        raise RuntimeError("Incomplete model response")
+    answer=json.loads("".join(p.get("text","") for p in candidate["content"]["parts"] if not p.get("thought")))
+    return {"provider":"gemini","model":model,"answer":answer,"usage":result.get("usageMetadata",{})}
+
+def probe():
+    result=gemini('Return JSON with exactly one field: {"connection":"ok"}.')
+    if result["answer"] != {"connection":"ok"}:
+        raise RuntimeError("Unexpected probe response")
+    return result
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--probe",action="store_true",required=True)
+    parser.parse_args()
+    print(json.dumps(probe()))
+
+if __name__=="__main__":
+    main()
