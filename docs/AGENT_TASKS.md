@@ -38,7 +38,7 @@ READY means dependencies are available for assignment. NEXT means wait for the l
 - [ ] Q03 NEXT after F04 — Witness the locked-device 08:00 IST run, restart recovery, duplicate prevention and report shortfalls. Record device and timestamps.
 - [ ] Q04 NEXT after B03, B04 and F05 — Independently test races, unknown attempts, consent handoffs and receipt attribution. Verify free fallback before claiming it works.
 
-## VS Code helpers · scoped support
+## GitHub Copilot Free · VS Code helper
 
 - [ ] H01 READY — Verify setup commands and links or propose a focused documentation patch.
 - [ ] H02 AS ASSIGNED — Summarize CI failures, suggest a small fix, review a diff hunk, or propose conflict resolution. The owning agent tests and commits the result.

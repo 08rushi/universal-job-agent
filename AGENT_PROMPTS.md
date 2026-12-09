@@ -7,6 +7,6 @@ Prefix each prompt with: Read AGENTS.md and only your assigned task, relevant fi
 - Codex backend — Implement one assigned service or data change, verify failure paths, and push one scoped PR from your task branch.
 - Antigravity frontend/full-stack — Implement one assigned form, report or device workflow against existing contracts, verify fixtures and push your task PR.
 - Gemini QA — Verify independently, report the exact command and result, and commit only assigned test or CI changes.
-- VS Code helper — Return one focused patch or review note and its validation command. Let the owning agent apply and test it.
+- GitHub Copilot Free · VS Code helper — Return one focused patch or review note and its validation command. Let the owning agent apply and test it.
 
-Use [Copilot Free](https://code.visualstudio.com/docs/setup/copilot/) for quota-limited help or a [local Ollama model provider](https://code.visualstudio.com/docs/agent-customization/model-providers) for offline chat on a compatible host. Workspace recommendations are optional installs. Keep model access scoped to the task and exclude private inputs.
+Use [GitHub Copilot Free](https://code.visualstudio.com/docs/setup/copilot/) as the sole VS Code helper. Keep access scoped to the task and exclude private inputs.
