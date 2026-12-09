@@ -97,3 +97,6 @@ Added Coordinator with atomic per-provider IST daily attempt budgets (default on
 
 ## Unified live provider CLI
 Added explicit opt-in provider_cli.py and tests. All 35 tests passed. Live coordinated Gemini and Antigravity probes validated on 2026-12-09, persisted run IDs 1 and 2 with 19 and 26469 total tokens respectively. ChatGPT unavailable without challenge response; scheduled cloud execution remains unverified. No candidate data intentionally transmitted or applications submitted.
+
+## Synthetic shared skill contract
+Added skill_execution.py and tests; 37 tests passed. Fixed fictional skill fixture validates exact matched/missing evidence and computes 50% below 55% threshold. Gemini live skill call timed out; no successful live skill execution claimed. Antigravity and ChatGPT skill transport still pending. No real candidate data sent.
