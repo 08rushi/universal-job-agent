@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 PROVIDERS=("gemini","antigravity","chatgpt")
+DEFAULT_DB=Path(__file__).resolve().parent / "private" / "provider_runs.sqlite"
 IST=timezone(timedelta(hours=5,minutes=30))
 
 _active_attempt=ContextVar("active_provider_attempt",default=None)
@@ -14,12 +15,13 @@ _active_attempt=ContextVar("active_provider_attempt",default=None)
 def require_attempt(provider):
     if _active_attempt.get()!=provider:
         raise RuntimeError("Live transport requires a reserved provider attempt")
+    _active_attempt.set(None)
 
 class BudgetExhausted(RuntimeError):
     pass
 
 class Coordinator:
-    def __init__(self,path,limits=None):
+    def __init__(self,path=DEFAULT_DB,limits=None):
         self.path=path
         self.limits=dict(limits if limits is not None else {p:1 for p in PROVIDERS})
         if set(self.limits)!=set(PROVIDERS) or any(type(v)!=int or v<0 for v in self.limits.values()):
@@ -27,6 +29,7 @@ class Coordinator:
         Path(path).parent.mkdir(parents=True,exist_ok=True)
         with closing(self.connect()) as db, db:
             db.execute("CREATE TABLE IF NOT EXISTS provider_runs (id INTEGER PRIMARY KEY, provider TEXT NOT NULL, day TEXT NOT NULL, state TEXT NOT NULL, usage TEXT)")
+            db.execute("CREATE INDEX IF NOT EXISTS provider_runs_day_idx ON provider_runs(provider,day)")
     def connect(self):
         return sqlite3.connect(self.path,timeout=15)
     def reserve_attempt(self,provider):

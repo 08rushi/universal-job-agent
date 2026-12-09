@@ -45,6 +45,8 @@ class CoordinationTests(unittest.TestCase):
             def operation():
                 require_attempt("gemini")
                 with self.assertRaises(RuntimeError):
+                    require_attempt("gemini")
+                with self.assertRaises(RuntimeError):
                     require_attempt("antigravity")
                 return response("gemini")
             self.assertEqual(c.execute_attempt("gemini",operation)["provider"],"gemini")

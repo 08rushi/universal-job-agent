@@ -56,7 +56,7 @@ def main():
     parser.add_argument("--probe",action="store_true",required=True)
     parser.parse_args()
     from coordination import Coordinator
-    print(json.dumps(Coordinator("private/provider_runs.sqlite").run("gemini",probe)))
+    print(json.dumps(Coordinator().run("gemini",probe)))
 
 if __name__=="__main__":
     main()

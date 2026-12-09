@@ -10,7 +10,7 @@ from antigravity_gateway import generate,parse_response
 
 def gemini_skill(call=None,sleep=time.sleep,coordinator=None,fixture=None):
     if call is None:
-        coordinator=coordinator or Coordinator("private/provider_runs.sqlite")
+        coordinator=coordinator or Coordinator()
         from ai_gateway import gemini
         schema={"type":"OBJECT","properties":{k:{"type":"ARRAY","items":{"type":"STRING"}} for k in ("matched","missing")},"required":["matched","missing"]}
         call=lambda text:gemini(text,schema=schema)
@@ -29,7 +29,7 @@ def gemini_skill(call=None,sleep=time.sleep,coordinator=None,fixture=None):
 def antigravity_skill(run=None,coordinator=None,fixture=None):
     if run is None:
         run=subprocess.run
-        coordinator=coordinator or Coordinator("private/provider_runs.sqlite")
+        coordinator=coordinator or Coordinator()
     prompt(fixture)
     operation=lambda:_antigravity_skill(run,fixture)
     return coordinator.execute_attempt("antigravity",operation) if coordinator else operation()

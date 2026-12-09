@@ -40,4 +40,4 @@ def probe(run=subprocess.run):
 
 if __name__=="__main__":
     from coordination import Coordinator
-    print(json.dumps(Coordinator("private/provider_runs.sqlite").run("antigravity",probe)))
+    print(json.dumps(Coordinator().run("antigravity",probe)))
