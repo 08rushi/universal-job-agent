@@ -47,3 +47,8 @@
 - Live Greenhouse question discovery returned 23 question groups from an Anthropic listing. All discovered questions require review; no form submission.
 - Outcome classifier distinguishes read retry, review, unknown submission and verified receipt; not wired to a live transport. No automatic retry of uncertain submissions.
 - Sixteen tests passed. Portal-specific authorization, submission adapters, field mapping and orchestration pending.
+
+## Universal skill foundation
+- Added portable SKILL.md, platform identity manifest and provider-neutral CLI joining discovery, screening, queue reservation and run summary.
+- Run from repo root: python agent_cli.py --agent chatgpt --profile private/profile.json --json private/jobs.json
+- Seventeen tests passed, including shared database duplicate prevention across agent labels. No native platform installation, API authentication or remote worker connectivity verified. CLI runs locally and does not invoke AI platforms or submit applications. Daily scheduling and shared discovery cache pending.

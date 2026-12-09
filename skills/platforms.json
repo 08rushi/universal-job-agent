@@ -1,0 +1,14 @@
+{
+  "chatgpt": {
+    "agent": "chatgpt",
+    "connection": "not_configured"
+  },
+  "antigravity": {
+    "agent": "antigravity",
+    "connection": "not_configured"
+  },
+  "gemini": {
+    "agent": "gemini",
+    "connection": "not_configured"
+  }
+}
