@@ -67,3 +67,8 @@
 - Added public Lever posting lookup with identity and hosted apply URL validation, and portal_check.py for Greenhouse/Lever inspection and unsupported portal handoff.
 - Live Palantir Lever board returned 308 listings; one posting lookup returned a verified hosted apply URL. 22 unit tests passed. No candidate data transmitted or application submitted.
 - Employer-authorized API credentials or permitted candidate browser workflows are required for actual submission. Prioritize end-to-end authorized application proof before scheduler/deployment. LinkedIn/Naukri/Indeed submission unsupported; no bypass. Resume and verified candidate answers still needed.
+
+## Browser portal feasibility
+- Installed Playwright 1.65.3 into ignored private/browser_deps; used existing Edge Chromium. Set PYTHONPATH to that directory or install requirements-browser.txt in an isolated environment.
+- Added read-only hosted ATS inspection, local synthetic field filling and file attachment test. 23 tests passed with browser dependency enabled. Live Lever and Greenhouse pages returned HTTP 200 and exposed form controls (Greenhouse 36). No remote fields filled, no candidate data uploaded, no submissions.
+- Run python -m portals.browser URL. Inspector enumerates controls, not complete question semantics; custom groups, iframes, consent and remote submission remain pending. Browser permission and verified candidate details required before actual application.
