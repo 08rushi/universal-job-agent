@@ -19,3 +19,12 @@ class GatewayTests(unittest.TestCase):
             result=gemini("synthetic",transport)
             self.assertEqual(result["answer"],{"connection":"ok"})
             self.assertEqual(result["usage"]["totalTokenCount"],12)
+
+    def test_response_bounds_and_redirects(self):
+        from ai_gateway import NoRedirects
+        env={"JOB_AGENT_GEMINI_FREE_TIER":"confirmed","GEMINI_API_KEY":"fixture","JOB_AGENT_GEMINI_MODEL":"gemini-fixture"}
+        with patch.dict("os.environ",env,clear=True):
+            for raw in (b"x"*2000001,b"{}",b'{"candidates":[]}'):
+                with self.subTest(size=len(raw)),self.assertRaises(ValueError):
+                    gemini("synthetic",lambda *a,**k:io.BytesIO(raw))
+        self.assertIsNone(NoRedirects().redirect_request(None,None,302,"",{},"https://other.invalid"))

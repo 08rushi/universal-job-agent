@@ -51,6 +51,8 @@ class Coordinator:
             raise BudgetExhausted("Provider daily attempt budget exhausted")
         try:
             result=operation()
+            if not isinstance(result,dict) or result.get("provider")!=provider:
+                raise ValueError("Invalid provider response")
         except Exception:
             self.finish_attempt(run_id,"failed")
             raise
