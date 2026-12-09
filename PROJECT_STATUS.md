@@ -85,3 +85,6 @@
 
 ## AI gateway phase 1
 Added Gemini HTTPS generateContent transport, explicit free-tier configuration gate, synthetic connectivity probe and token usage metadata. Two mocked tests; 28 total tests passed. No API credentials detected; no live model call, no billing verification, no candidate data sent. Antigravity CLI and OpenAI connection pending. Free-tier confirmation is operator attestation, not a provider-enforced spending cap.
+
+## Live AI connectivity
+Gemini 3.1 Flash-Lite synthetic probe succeeded (19 tokens) with confirmed free-tier project. Antigravity CLI 1.5.27 account quota and model listing succeeded; headless synthetic probe using Gemini 4 Hydrogen Low returned SUCCESS (26618 tokens), API keys removed from child environment. Added isolated synthetic probe adapter and mocked tests. CLI warned plan mode ineffective with slash expansion disabled; sandbox is not a guarantee of isolation. No candidate data intentionally sent. ChatGPT Cloud and actual skill/task integration remain pending.
