@@ -8,15 +8,18 @@ import tempfile
 import time
 from pathlib import Path
 from skill_execution import prompt,validate
+from coordination import Coordinator
 
-def gemini_skill(call=None,sleep=time.sleep):
+def gemini_skill(call=None,sleep=time.sleep,coordinator=None,fixture=None):
     if call is None:
+        coordinator=coordinator or Coordinator("private/provider_runs.sqlite")
         from ai_gateway import gemini
         schema={"type":"OBJECT","properties":{k:{"type":"ARRAY","items":{"type":"STRING"}} for k in ("matched","missing")},"required":["matched","missing"]}
         call=lambda text:gemini(text,schema=schema)
     for attempt in range(2):
         try:
-            return validate("gemini",call(prompt())["answer"])
+            operation=lambda:validate("gemini",call(prompt(fixture))["answer"],fixture)
+            return coordinator.execute_attempt("gemini",operation) if coordinator else operation()
         except TimeoutError:
             if attempt:
                 raise
@@ -29,10 +32,17 @@ def parse_response(raw):
     fenced=re.fullmatch(r"```(?:json)?\s*(.*?)\s*```",raw,re.DOTALL|re.IGNORECASE)
     return json.loads(fenced.group(1) if fenced else raw)
 
-def antigravity_skill(run=subprocess.run):
+def antigravity_skill(run=None,coordinator=None,fixture=None):
+    if run is None:
+        run=subprocess.run
+        coordinator=coordinator or Coordinator("private/provider_runs.sqlite")
+    operation=lambda:_antigravity_skill(run,fixture)
+    return coordinator.execute_attempt("antigravity",operation) if coordinator else operation()
+
+def _antigravity_skill(run,fixture):
     exe=Path(os.environ["LOCALAPPDATA"])/"agy"/"bin"/"agy.exe"
     env={k:v for k,v in os.environ.items() if k.upper() in {"SYSTEMROOT","WINDIR","PATH","PATHEXT","TEMP","TMP","USERPROFILE","LOCALAPPDATA","APPDATA","HOMEDRIVE","HOMEPATH","USERNAME","COMSPEC"}}
-    args=[str(exe),"--sandbox","--disable-slash-commands","--model","gemini-4-hydrogen-low","--output-format","json","--print-timeout","90s","--print",prompt()]
+    args=[str(exe),"--sandbox","--disable-slash-commands","--model","gemini-4-hydrogen-low","--output-format","json","--print-timeout","90s","--print",prompt(fixture)]
     with tempfile.TemporaryDirectory(prefix="job-agent-skill-") as cwd:
         result=run(args,cwd=cwd,env=env,capture_output=True,text=True,encoding="utf-8",timeout=120,check=False)
     if result.returncode:
@@ -40,11 +50,11 @@ def antigravity_skill(run=subprocess.run):
     data=json.loads(result.stdout)
     if data.get("status")!="SUCCESS":
         raise RuntimeError("Antigravity skill failed")
-    return validate("antigravity",parse_response(data["response"]))
+    return validate("antigravity",parse_response(data["response"]),fixture)
 
 def safe_error(exc):
     message=str(exc)
-    if re.fullmatch(r"Gemini HTTP [0-9]{3}",message) or message in {"Incomplete model response","Confirm a free-tier-only project before enabling Gemini","Gemini key and verified free-tier model required","Antigravity skill failed","Invalid response schema","Incorrect skill evidence","Unknown provider"}:
+    if re.fullmatch(r"Gemini HTTP [0-9]{3}",message) or message in {"Incomplete model response","Confirm a free-tier-only project before enabling Gemini","Gemini key and verified free-tier model required","Antigravity skill failed","Invalid response schema","Incorrect skill evidence","Unknown provider","Provider daily attempt budget exhausted"}:
         return message
     if isinstance(exc,json.JSONDecodeError):
         return "Invalid JSON at character "+str(exc.pos)

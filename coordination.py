@@ -8,6 +8,9 @@ from pathlib import Path
 PROVIDERS=("gemini","antigravity","chatgpt")
 IST=timezone(timedelta(hours=5,minutes=30))
 
+class BudgetExhausted(RuntimeError):
+    pass
+
 class Coordinator:
     def __init__(self,path,limits=None):
         self.path=path
@@ -31,6 +34,29 @@ class Coordinator:
                 return None
             run_id=db.execute("INSERT INTO provider_runs(provider,day,state) VALUES (?,?,'in_flight')",(provider,day)).lastrowid
         return run_id
+    def finish_attempt(self,run_id,state,usage=None):
+        if state not in {"failed","response_validated","bridge_only"}:
+            raise ValueError("Invalid attempt state")
+        raw=usage or {}
+        safe={k:v for k,v in raw.items() if k in ("input_tokens","output_tokens","total_tokens","promptTokenCount","candidatesTokenCount","totalTokenCount") and type(v)==int and v>=0}
+        with closing(self.connect()) as db, db:
+            changed=db.execute("UPDATE provider_runs SET state=?,usage=? WHERE id=? AND state='in_flight'",(state,json.dumps(safe),run_id)).rowcount
+            if changed!=1:
+                raise ValueError("Attempt already finalized or missing")
+        return safe
+
+    def execute_attempt(self,provider,operation):
+        run_id=self.reserve_attempt(provider)
+        if run_id is None:
+            raise BudgetExhausted("Provider daily attempt budget exhausted")
+        try:
+            result=operation()
+        except Exception:
+            self.finish_attempt(run_id,"failed")
+            raise
+        self.finish_attempt(run_id,"bridge_only" if provider=="chatgpt" else "response_validated")
+        return result
+
     def run(self,provider,adapter=None):
         if provider not in PROVIDERS:
             raise ValueError("Unknown provider")
@@ -49,11 +75,10 @@ class Coordinator:
             if provider=="chatgpt":
                 state="bridge_only"
             raw=result.get("usage",{})
-            usage={k:v for k,v in raw.items() if k in ("input_tokens","output_tokens","total_tokens","promptTokenCount","candidatesTokenCount","totalTokenCount") and type(v)==int and v>=0}
+            usage=raw
         except Exception:
             state="failed"
-        with closing(self.connect()) as db, db:
-            db.execute("UPDATE provider_runs SET state=?,usage=? WHERE id=?",(state,json.dumps(usage),run_id))
+        usage=self.finish_attempt(run_id,state,usage)
         return {"provider":provider,"state":state,"run_id":run_id,"usage":usage}
     def history(self):
         with closing(self.connect()) as db:
