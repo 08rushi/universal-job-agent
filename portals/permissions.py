@@ -2,10 +2,17 @@
 from portals.adapters import route, greenhouse_endpoint, HOSTS
 from urllib.parse import urlsplit
 import re
+from portals.company import validate_handoff
 
-def permission(url):
+def permission(url, *, career_url=None, reviewed_host=None):
     portal=route(url)
     u=urlsplit(url)
+    if portal=="company" and (career_url is not None or reviewed_host is not None):
+        if not isinstance(career_url,str) or route(career_url)!="company":
+            raise ValueError("Company career URL required")
+        policy=validate_handoff(career_url,url,reviewed_host=reviewed_host)
+        return {**policy,"portal":"company","inspection_allowed":True,
+                "candidate_handoff_allowed":False,"review_required":True}
     assisted=False
     if portal=="greenhouse":
         try:
