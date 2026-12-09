@@ -24,3 +24,9 @@
 - Added resume extraction for PDF/DOCX/TXT and review-required skill suggestions; experience is never inferred. TXT tested; PDF/DOCX dependency installation and format tests pending.
 - Added screening and reservation helper, alias-aware ledger matching, full-time and salary checks, location priority and shared employer requisition identity. Unknown salary excluded from automatic reservation; cross-portal dedup requires a shared verified requisition ID. Global scheduling and CLI integration pending.
 - Eight unit tests passed. No live applications or external memory calls.
+
+## Discovery milestone
+- Added concurrent read-only discovery, JSON imports and public Greenhouse board adapter, normalization, screening, deterministic ranking and exact URL/requisition deduplication.
+- Nine unit tests passed; live Anthropic Greenhouse feed returned 681 raw listings after increasing response cap from 10 MB to 25 MB.
+- Run: python discover.py --profile private/profile.json --greenhouse anthropic Anthropic (or --json private/jobs.json).
+- Greenhouse descriptions are retained, not interpreted as verified skills/salary/employment. Unknown requirements remain ineligible. No live submissions. CLI returns JSON, not yet a persistent queue. Dynamic search, portal adapters, fuzzy dedup, and scheduler pending.
