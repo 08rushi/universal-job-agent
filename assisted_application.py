@@ -94,6 +94,22 @@ class Assisted:
             db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,row[1],"assisted_handoff","manual_company_handoff"))
         return {"state":"handed_off","mode":"manual_required","url":job["url"],"submitted":False}
 
+    def mark_interrupted(self,key,agent,reason="interrupted"):
+        if reason not in ("interrupted","network_error","unknown_outcome","browser_closed"):
+            raise ValueError("Unsupported recovery reason")
+        with closing(self.ledger.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("UPDATE assisted_attempts SET state='outcome_unknown' WHERE job_key=? AND agent=? AND state='handed_off'",(key,agent)).rowcount!=1:
+                raise ValueError("No owned pending handoff")
+            db.execute("UPDATE application_queue SET state='outcome_unknown' WHERE job_key=?",(key,))
+            db.execute("UPDATE claims SET status='outcome_unknown' WHERE job_key=?",(key,))
+            db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"assisted_handoff","outcome_unknown",reason))
+        return {"state":"outcome_unknown","submitted":None,"retry_allowed":False}
+
+    def pending(self,agent):
+        with closing(self.ledger.connect()) as db:
+            return [{"job_key":k,"state":s,"retry_allowed":False} for k,s in db.execute("SELECT job_key,state FROM assisted_attempts WHERE agent=? AND state IN ('handed_off','outcome_unknown') ORDER BY job_key",(agent,))]
+
     def attest(self,key,agent,evidence):
         """Candidate-reported receipt, not independently verified employer evidence."""
         if not isinstance(evidence,str) or not evidence.strip() or len(evidence)>4096:
@@ -101,7 +117,7 @@ class Assisted:
         digest=sha256(evidence.encode()).hexdigest()
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("UPDATE assisted_attempts SET state='candidate_reported',evidence_hash=? WHERE job_key=? AND agent=? AND state='handed_off'",(digest,key,agent)).rowcount!=1:
+            if db.execute("UPDATE assisted_attempts SET state='candidate_reported',evidence_hash=? WHERE job_key=? AND agent=? AND state IN ('handed_off','outcome_unknown')",(digest,key,agent)).rowcount!=1:
                 raise ValueError("No owned pending handoff")
             db.execute("UPDATE application_queue SET state='candidate_reported' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='candidate_reported' WHERE job_key=?",(key,))
