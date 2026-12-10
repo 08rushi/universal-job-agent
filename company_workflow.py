@@ -27,3 +27,15 @@ def prepare_company(db,key,agent,profile,*,career_url,reviewed_host,resume,attac
         if conn.execute('SELECT payload,state,agent FROM application_queue WHERE job_key=?',(key,)).fetchone()!=row:
             raise ValueError('Reservation changed')
     return dict(job_key=key,agent=agent,policy=policy,introduction=introduction,attachment=attachment,review_required=True,submitted=False,state='local_preview',handoff_created=False)
+
+
+def prepare_company_form(db,key,agent,profile,*,browser,answers,reviewed_aliases,career_url,reviewed_host,resume,attachment_policy):
+    from portals.company_inspection import inspect_company
+    from portals.form_plan import plan
+    preview=prepare_company(db,key,agent,profile,career_url=career_url,reviewed_host=reviewed_host,resume=resume,attachment_policy=attachment_policy)
+    inspection=inspect_company(browser,career_url,preview['policy']['application_url'],reviewed_host)
+    if not inspection['form_found']:
+        raise ValueError('No inspectable form; manual review required')
+    values={**answers,'introduction':preview['introduction']['draft']}
+    mapping=plan(inspection['fields'],'company',values,preview['attachment']['path'],reviewed_aliases=reviewed_aliases)
+    return {**preview,'form_plan':mapping,'inspection_url':inspection['url'],'ready_for_review':bool(mapping['actions']) and mapping['ready'],'submitted':False}
