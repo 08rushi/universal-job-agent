@@ -16,8 +16,14 @@ def schema(page):
       choice:['radio','checkbox'].includes(e.type)?e.value:null
     }))""")
 
-def plan(fields,portal,answers,resume=None):
-    aliases=ALIASES[portal]
+def plan(fields,portal,answers,resume=None,*,reviewed_aliases=None):
+    if portal=='company':
+        allowed={'full_name','first_name','last_name','email','phone','location','current_company','linkedin','github','portfolio','resume','introduction'}
+        if not isinstance(reviewed_aliases,dict) or any(not isinstance(k,str) or not isinstance(v,str) or v not in allowed for k,v in reviewed_aliases.items()):
+            raise ValueError('Explicit reviewed company field mapping required')
+        aliases=reviewed_aliases
+    else:
+        aliases=ALIASES[portal]
     counts=Counter(f["name"] for f in fields if f["visible"] and not f["disabled"])
     actions,review=[],[]
     for f in fields:
