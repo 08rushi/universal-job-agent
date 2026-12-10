@@ -18,8 +18,8 @@ def load_profile(path):
     return {"skills":sorted({normalize_skill(s) for s in skills}),"experience_years":years}
 
 def eligibility(profile, required_skills, minimum_experience=None):
-    required = {normalize_skill(s) for s in required_skills if s.strip()}
-    score = len(set(profile["skills"]) & required)/len(required) if required else None
+    from engine import CONFIG, match
+    score = match(profile["skills"], required_skills)
     years = profile["experience_years"]
     experience_ok = True if minimum_experience is None else None if years is None else years >= minimum_experience
-    return {"skill_score":score,"experience_ok":experience_ok,"eligible":score is not None and score >= .55 and experience_ok is True}
+    return {"skill_score":score,"experience_ok":experience_ok,"eligible":score is not None and score >= CONFIG["minimum_skill_match"] and experience_ok is True}

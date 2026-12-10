@@ -34,6 +34,9 @@ class Execution:
             row=db.execute("SELECT state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
             if not row or row[1]!=agent or state not in TRANSITIONS.get(row[0],set()):
                 raise ValueError("Invalid state transition or owner")
+            attempt_table=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_attempts'").fetchone()
+            if attempt_table and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
+                raise ValueError("Submission attempt exists; reconcile rather than change preparation")
             db.execute("UPDATE application_queue SET state=? WHERE job_key=?",(state,key))
             db.execute("UPDATE claims SET status=? WHERE job_key=?",(state,key))
             db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,row[0],state,reason))
