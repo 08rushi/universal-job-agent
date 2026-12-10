@@ -18,7 +18,7 @@ class ConfirmationTracker:
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
             attempt=db.execute("SELECT state FROM assisted_attempts WHERE job_key=? AND agent=?",(key,agent)).fetchone()
-            if not attempt or attempt[0] not in ("handed_off","candidate_reported"):
+            if not attempt or attempt[0] not in ("handed_off","outcome_unknown","candidate_reported"):
                 raise ValueError("Owned candidate handoff required")
             reviewed=db.execute("""SELECT 1 FROM mail_reviews r JOIN mail_events m
                 ON m.message_id=r.message_id WHERE r.message_id=? AND r.job_key=?
