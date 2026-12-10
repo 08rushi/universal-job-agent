@@ -7,6 +7,7 @@ from contextlib import closing
 from urllib.request import build_opener, HTTPRedirectHandler
 from assisted_application import Assisted
 from submission import Submission
+from attempt_guard import ensure_no_attempt
 from screening import screen
 from portals.greenhouse_submission import build_request
 
@@ -34,13 +35,12 @@ def execute_greenhouse(db,key,agent,profile,*,authorized_board,answers,resume,at
         job=json.loads(row[0])
         if not screen(profile,job)["eligible"]:
             raise ValueError("Job no longer eligible")
-        for table in ("assisted_attempts","simulated_attempts","live_attempts"):
-            if conn.execute("SELECT 1 FROM "+table+" WHERE job_key=?",(key,)).fetchone():
-                raise ValueError("Existing attempt requires reconciliation")
+        ensure_no_attempt(conn,key)
         request=build_request(job["url"],authorized_board=authorized_board,api_key=credential,answers=answers,resume=resume,attachment_policy=attachment_policy,reviewed_fields=reviewed_fields)
         conn.execute("INSERT INTO live_attempts(job_key,agent,state) VALUES(?,?,'in_flight')",(key,agent))
         conn.execute("UPDATE application_queue SET state='live_in_flight' WHERE job_key=?",(key,))
         conn.execute("UPDATE claims SET status='live_in_flight' WHERE job_key=?",(key,))
+        conn.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"prepared","live_in_flight","authorized_api_attempt"))
     status=None
     response_digest=None
     response_kind='transport_error'

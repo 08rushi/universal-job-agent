@@ -6,6 +6,7 @@ from pathlib import Path
 from hashlib import sha256
 from contextlib import closing
 from execution import Execution
+from attempt_guard import ensure_no_attempt
 from screening import screen
 from portals.permissions import permission
 from portals.form_plan import plan
@@ -76,16 +77,14 @@ class Assisted:
                 raise ValueError("Reviewed preparation digest required")
             if permission(json.loads(row[0])["url"])["mode"]!="assisted":
                 raise ValueError("Manual-only portal")
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='simulated_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
-                raise ValueError("Existing simulation requires review")
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM live_attempts WHERE job_key=?",(key,)).fetchone():
-                raise ValueError("Existing live attempt requires reconciliation")
+            ensure_no_attempt(db,key)
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
             db.execute("DELETE FROM assisted_review_bindings WHERE job_key=?",(key,))
             db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
+            db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,row[1],"assisted_handoff","reviewed_candidate_handoff"))
         return {"state":"handed_off","submitted":False}
     def begin_company(self,key,agent,*,career_url,reviewed_host,profile,reviewed=False):
         """Record a manual candidate handoff, never perform a remote write."""
@@ -100,10 +99,7 @@ class Assisted:
             policy=permission(job["url"],career_url=career_url,reviewed_host=reviewed_host)
             if policy["portal"]!="company" or not policy.get("inspection_allowed") or not screen(profile,job)["eligible"]:
                 raise ValueError("Reviewed eligible company application required")
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_attempts'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
-                raise ValueError("Existing simulation requires reconciliation")
-            if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM live_attempts WHERE job_key=?",(key,)).fetchone():
-                raise ValueError("Existing live attempt requires reconciliation")
+            ensure_no_attempt(db,key)
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))

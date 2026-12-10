@@ -2,6 +2,7 @@
 from contextlib import closing
 from hashlib import sha256
 from execution import Execution
+from attempt_guard import ensure_no_attempt
 from portals.outcomes import classify
 
 class Submission:
@@ -28,6 +29,7 @@ class Submission:
             row=db.execute("SELECT state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
             if row!=("prepared",agent):
                 raise ValueError("Prepared job and matching owner required")
+            ensure_no_attempt(db,key)
             if db.execute("INSERT OR IGNORE INTO simulated_attempts(job_key,agent,state) VALUES(?,?,'in_flight')",(key,agent)).rowcount!=1:
                 raise ValueError("Attempt already exists; reconcile rather than retry")
             self._event(db,key,agent,"in_flight","simulation_started")
