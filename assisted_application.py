@@ -71,6 +71,29 @@ class Assisted:
             db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
         return {"state":"handed_off","submitted":False}
+    def begin_company(self,key,agent,*,career_url,reviewed_host,profile,reviewed=False):
+        """Record a manual candidate handoff, never perform a remote write."""
+        if reviewed is not True:
+            raise ValueError("Explicit candidate review required")
+        with closing(self.ledger.connect()) as db,db:
+            db.execute("BEGIN IMMEDIATE")
+            row=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
+            if not row or row[2]!=agent or row[1] not in ("reserved","prepared"):
+                raise ValueError("Owned pending reservation required")
+            job=json.loads(row[0])
+            policy=permission(job["url"],career_url=career_url,reviewed_host=reviewed_host)
+            if policy["portal"]!="company" or not policy.get("inspection_allowed") or not screen(profile,job)["eligible"]:
+                raise ValueError("Reviewed eligible company application required")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_attempts'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
+                raise ValueError("Existing simulation requires reconciliation")
+            if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
+                raise ValueError("Existing handoff; do not reapply")
+            db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
+            db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
+            db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
+            db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,row[1],"assisted_handoff","manual_company_handoff"))
+        return {"state":"handed_off","mode":"manual_required","url":job["url"],"submitted":False}
+
     def attest(self,key,agent,evidence):
         """Candidate-reported receipt, not independently verified employer evidence."""
         if not isinstance(evidence,str) or not evidence.strip() or len(evidence)>4096:
