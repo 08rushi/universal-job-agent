@@ -3,9 +3,10 @@ from urllib.parse import urlsplit
 from portals.adapters import route
 from portals.permissions import permission
 from portals.form_plan import schema
+from portals.browser_validation import fingerprint, validate_preview
 from assisted_application import Assisted
 
-def prepare_hosted(browser,db,key,agent,profile,answers,resume,*,url):
+def prepare_hosted(browser,db,key,agent,profile,answers,resume,*,url,attachment_policy,reviewed_schema=None):
     import json
     from contextlib import closing
     assisted=Assisted(db)
@@ -38,7 +39,13 @@ def prepare_hosted(browser,db,key,agent,profile,answers,resume,*,url):
         fields=schema(page)
         if not fields or len(fields)>300:
             raise ValueError("Form unavailable or unsupported")
+        digest=fingerprint(fields)
+        if reviewed_schema is None:
+            return {'application_url':target,'schema_digest':digest,'fields':fields,'review_required':True,'submitted':False}
+        validation=validate_preview(page,policy['portal'],answers,resume,attachment_policy=attachment_policy,reviewed_schema=reviewed_schema)
+        if not validation['ready']:
+            return {'application_url':target,'schema_digest':digest,'missing_required':validation['missing_required'],'review':validation['plan']['review'],'review_required':True,'submitted':False}
     finally:
         context.close()
     prepared=assisted.prepare(key,agent,profile,answers,resume,fields)
-    return {**prepared,"application_url":target,"review_required":True,"remote_filled":False,"submitted":False}
+    return {**prepared,"application_url":target,"schema_digest":digest,"resume_digest":validation["resume_digest"],"review_required":True,"remote_filled":False,"submitted":False}
