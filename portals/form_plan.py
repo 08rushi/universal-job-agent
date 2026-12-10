@@ -24,18 +24,24 @@ def plan(fields,portal,answers,resume=None,*,reviewed_aliases=None):
         aliases=reviewed_aliases
     else:
         aliases=ALIASES[portal]
-    counts=Counter(f["name"] for f in fields if f["visible"] and not f["disabled"])
+    def identity(f):
+        if f["name"]:
+            return ("name",f["name"])
+        if portal=="greenhouse" and f.get("id"):
+            return ("id",f["id"])
+        return ("unknown",f["index"])
+    counts=Counter(identity(f) for f in fields if f["visible"] and not f["disabled"])
     actions,review=[],[]
     for f in fields:
         if f["disabled"] or f["type"] in ("hidden","submit","button","reset"):
             continue
-        key=aliases.get(f["name"])
+        key=aliases.get(identity(f)[1]) if identity(f)[0]!="unknown" else None
         value=answers.get(key) if key else None
         if key=="resume" and f["type"]=="file":
             value=str(resume) if resume and Path(resume).is_file() and Path(resume).suffix.lower() in (".pdf",".docx") else None
         supported=(f["type"] in TEXT_TYPES and key!="resume") or (f["type"]=="file" and key=="resume")
-        if key and supported and counts[f["name"]]==1 and f["visible"] and isinstance(value,str) and value.strip():
-            actions.append({"index":f["index"],"name":f["name"],"type":f["type"],"value":value})
+        if key and supported and counts[identity(f)]==1 and f["visible"] and isinstance(value,str) and value.strip():
+            actions.append({"index":f["index"],"name":f["name"],"id":f.get("id",""),"type":f["type"],"value":value})
         else:
             review.append({"index":f["index"],"name":f["name"],"label":f["label"],"group":f["group"],"required":f["required"],"options":f["options"],"choice":f["choice"]})
     return {"actions":actions,"review":review,"ready":not review,"submitted":False}
@@ -46,7 +52,7 @@ def apply_local(page,actions):
     fields=page.locator("form input, form textarea, form select")
     for action in actions:
         el=fields.nth(action["index"])
-        if el.get_attribute("name")!=action["name"] or el.evaluate("e=>e.type")!=action["type"]:
+        if (el.get_attribute("name") or "")!=action["name"] or el.evaluate("e=>e.type")!=action["type"] or (action.get("id") and el.get_attribute("id")!=action["id"]):
             raise ValueError("Form changed")
         if action["type"]=="file":
             el.set_input_files(action["value"])
