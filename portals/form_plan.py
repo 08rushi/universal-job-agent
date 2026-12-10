@@ -7,7 +7,7 @@ ALIASES={"lever":{"name":"full_name","email":"email","phone":"phone","location":
 TEXT_TYPES={"text","email","tel","url","textarea"}
 
 def schema(page):
-    return page.locator("form input, form textarea, form select").evaluate_all("""els => els.map((e,index)=>({
+    return page.locator("form input, form textarea, form select").evaluate_all(r"""els => els.map((e,index)=>({
       index,name:e.name,id:e.id,type:e.type,required:e.required || e.getAttribute('aria-required')==='true',
       label:Array.from(e.labels || []).map(l=>l.innerText).join(' ') || e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(/\s+/).map(id=>document.getElementById(id)?.innerText || '').join(' ').trim(),
       role:e.getAttribute('role') || '',
