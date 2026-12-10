@@ -9,7 +9,11 @@ TEXT_TYPES={"text","email","tel","url","textarea"}
 def schema(page):
     return page.locator("form input, form textarea, form select").evaluate_all("""els => els.map((e,index)=>({
       index,name:e.name,id:e.id,type:e.type,required:e.required || e.getAttribute('aria-required')==='true',
-      label:Array.from(e.labels || []).map(l=>l.innerText).join(' '),
+      label:Array.from(e.labels || []).map(l=>l.innerText).join(' ') || e.getAttribute('aria-label') || (e.getAttribute('aria-labelledby') || '').split(/\s+/).map(id=>document.getElementById(id)?.innerText || '').join(' ').trim(),
+      role:e.getAttribute('role') || '',
+      expanded:e.getAttribute('aria-expanded'),
+      controls:e.getAttribute('aria-controls') || '',
+      readonly:e.readOnly || e.getAttribute('aria-readonly')==='true',
       group:e.closest('fieldset')?.querySelector('legend')?.innerText || '',
       disabled:e.disabled,visible:!!e.getClientRects().length,
       options:e.options ? Array.from(e.options).map(o=>({value:o.value,label:o.text,disabled:o.disabled})) : [],
@@ -39,7 +43,7 @@ def plan(fields,portal,answers,resume=None,*,reviewed_aliases=None):
         value=answers.get(key) if key else None
         if key=="resume" and f["type"]=="file":
             value=str(resume) if resume and Path(resume).is_file() and Path(resume).suffix.lower() in (".pdf",".docx") else None
-        supported=(f["type"] in TEXT_TYPES and key!="resume") or (f["type"]=="file" and key=="resume")
+        supported=not f.get('readonly') and f.get('role')!='combobox' and ((f["type"] in TEXT_TYPES and key!="resume") or (f["type"]=="file" and key=="resume"))
         if key and supported and counts[identity(f)]==1 and f["visible"] and isinstance(value,str) and value.strip():
             actions.append({"index":f["index"],"name":f["name"],"id":f.get("id",""),"type":f["type"],"value":value})
         else:
