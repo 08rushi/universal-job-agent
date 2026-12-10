@@ -19,6 +19,14 @@ class Assisted:
                 agent TEXT NOT NULL, state TEXT NOT NULL,
                 evidence_hash TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("CREATE TABLE IF NOT EXISTS assisted_preparations(job_key TEXT PRIMARY KEY REFERENCES jobs(job_key), agent TEXT NOT NULL, token_hash TEXT NOT NULL, payload_hash TEXT NOT NULL, expires INTEGER NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS assisted_review_bindings(job_key TEXT PRIMARY KEY REFERENCES jobs(job_key), digest TEXT NOT NULL)")
+    @staticmethod
+    def review_digest(fields,actions,resume):
+        with Path(resume).open("rb") as stream:
+            content=stream.read(20_000_001)
+        if not content or len(content)>20_000_000:
+            raise ValueError("Invalid resume size")
+        return sha256(json.dumps({"fields":fields,"actions":actions,"resume":sha256(content).hexdigest()},sort_keys=True,separators=(",",":")).encode()).hexdigest()
     def prepare(self,key,agent,profile,answers,resume,fields):
         with closing(self.ledger.connect()) as db:
             row=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
@@ -40,6 +48,7 @@ class Assisted:
         result=plan(fields,policy["portal"],answers,path)
         if not fields or not result["actions"]:
             raise ValueError("Nonempty inspected form and mapped answers required")
+        digest=self.review_digest(fields,result["actions"],path)
         token=secrets.token_urlsafe(32)
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
@@ -47,9 +56,10 @@ class Assisted:
             if current!=row:
                 raise ValueError("Reservation changed")
             db.execute("INSERT OR REPLACE INTO assisted_preparations VALUES(?,?,?,?,?)",(key,agent,sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest(),int(time.time())+600))
-        return {"preparation_token":token,"job_key":key,"agent":agent,"url":job["url"],"company":job["company"],
+            db.execute("INSERT OR REPLACE INTO assisted_review_bindings VALUES(?,?)",(key,digest))
+        return {"review_digest":digest,"preparation_token":token,"job_key":key,"agent":agent,"url":job["url"],"company":job["company"],
                 "title":job["title"],"plan":result,"mode":"assisted","submitted":False}
-    def begin(self,key,agent,token=None,*,reviewed=False):
+    def begin(self,key,agent,token=None,*,reviewed=False,review_digest=None):
         """Reserve a candidate-operated handoff before opening the application."""
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
@@ -61,13 +71,19 @@ class Assisted:
             prepared=db.execute("SELECT token_hash,payload_hash,expires FROM assisted_preparations WHERE job_key=? AND agent=?",(key,agent)).fetchone()
             if not prepared or prepared[2]<time.time() or prepared[:2]!=(sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest()):
                 raise ValueError("Preparation missing, changed or expired")
+            binding=db.execute("SELECT digest FROM assisted_review_bindings WHERE job_key=?",(key,)).fetchone()
+            if not binding or review_digest!=binding[0]:
+                raise ValueError("Reviewed preparation digest required")
             if permission(json.loads(row[0])["url"])["mode"]!="assisted":
                 raise ValueError("Manual-only portal")
             if db.execute("SELECT 1 FROM sqlite_master WHERE name='simulated_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
                 raise ValueError("Existing simulation requires review")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM live_attempts WHERE job_key=?",(key,)).fetchone():
+                raise ValueError("Existing live attempt requires reconciliation")
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
+            db.execute("DELETE FROM assisted_review_bindings WHERE job_key=?",(key,))
             db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
         return {"state":"handed_off","submitted":False}
@@ -86,9 +102,12 @@ class Assisted:
                 raise ValueError("Reviewed eligible company application required")
             if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_attempts'").fetchone() and db.execute("SELECT 1 FROM simulated_attempts WHERE job_key=?",(key,)).fetchone():
                 raise ValueError("Existing simulation requires reconciliation")
+            if db.execute("SELECT 1 FROM sqlite_master WHERE name='live_attempts' AND type='table'").fetchone() and db.execute("SELECT 1 FROM live_attempts WHERE job_key=?",(key,)).fetchone():
+                raise ValueError("Existing live attempt requires reconciliation")
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
+            db.execute("DELETE FROM assisted_review_bindings WHERE job_key=?",(key,))
             db.execute("UPDATE application_queue SET state='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("UPDATE claims SET status='assisted_handoff' WHERE job_key=?",(key,))
             db.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,row[1],"assisted_handoff","manual_company_handoff"))

@@ -30,8 +30,9 @@ class AssistedTests(unittest.TestCase):
     def test_handoff_and_attestation(self):
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"chatgpt")
-        token=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)["preparation_token"]
-        self.a.begin(self.key,"gemini",token,reviewed=True)
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        token=prepared["preparation_token"]
+        self.a.begin(self.key,"gemini",token,reviewed=True,review_digest=prepared["review_digest"])
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"gemini")
         result=self.a.attest(self.key,"gemini","synthetic receipt")
@@ -50,16 +51,29 @@ class AssistedTests(unittest.TestCase):
         self.assertFalse(result["submitted"])
 
     def test_interrupted_recovery(self):
-        token=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)["preparation_token"]
-        self.a.begin(self.key,"gemini",token,reviewed=True)
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        token=prepared["preparation_token"]
+        self.a.begin(self.key,"gemini",token,reviewed=True,review_digest=prepared["review_digest"])
         result=self.a.mark_interrupted(self.key,"gemini","network_error")
         self.assertIsNone(result["submitted"])
         self.assertFalse(result["retry_allowed"])
         self.assertEqual(self.a.pending("gemini")[0]["state"],"outcome_unknown")
         with self.assertRaises(ValueError):
-            self.a.begin(self.key,"gemini",token,reviewed=True)
+            self.a.begin(self.key,"gemini",token,reviewed=True,review_digest=prepared["review_digest"])
         self.a.attest(self.key,"gemini","synthetic receipt")
         self.assertEqual(self.a.pending("gemini"),[])
         report=build_report(self.db,datetime.now(IST).date().isoformat())
         self.assertEqual(report["totals"]["submitted"],0)
         self.assertEqual(report["agents"]["gemini"]["candidate_reported"],1)
+
+    def test_changed_resume_and_answers(self):
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        actions=prepared["plan"]["actions"]
+        self.resume.write_bytes(b"%PDF-changed")
+        changed=self.a.review_digest(self.fields,actions,self.resume)
+        with self.assertRaises(ValueError):
+            self.a.begin(self.key,"gemini",prepared["preparation_token"],reviewed=True,review_digest=changed)
+        self.resume.write_bytes(b"%PDF-fixture")
+        altered=[dict(actions[0],value="other@example.invalid")]
+        with self.assertRaises(ValueError):
+            self.a.begin(self.key,"gemini",prepared["preparation_token"],reviewed=True,review_digest=self.a.review_digest(self.fields,altered,self.resume))

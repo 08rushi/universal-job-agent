@@ -36,7 +36,7 @@ def main():
     print("Mapped field names:",[x["name"] for x in result["plan"]["actions"]])
     print("Fields requiring review:",[x["name"] for x in result["plan"]["review"]])
     if input("Review your answers and vacancy; type HANDOFF to reserve manual application: ")=="HANDOFF":
-        print(json.dumps(a.begin(args.key,args.agent,result["preparation_token"],reviewed=True)))
+        print(json.dumps(a.begin(args.key,args.agent,result["preparation_token"],reviewed=True,review_digest=a.review_digest(fields,result["plan"]["actions"],resume))))
         print("Open the official URL above and complete the form yourself. Do not reapply if uncertain.")
 
 if __name__=="__main__":
