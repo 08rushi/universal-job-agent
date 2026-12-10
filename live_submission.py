@@ -1,6 +1,8 @@
 """Explicitly authorized Greenhouse transport; uncertain outcomes never retry."""
 import os
 import json
+from hashlib import sha256
+from urllib.error import HTTPError
 from contextlib import closing
 from urllib.request import build_opener, HTTPRedirectHandler
 from assisted_application import Assisted
@@ -40,17 +42,33 @@ def execute_greenhouse(db,key,agent,profile,*,authorized_board,answers,resume,at
         conn.execute("UPDATE application_queue SET state='live_in_flight' WHERE job_key=?",(key,))
         conn.execute("UPDATE claims SET status='live_in_flight' WHERE job_key=?",(key,))
     status=None
+    response_digest=None
+    response_kind='transport_error'
     try:
         with build_opener(NoRedirect()).open(request,timeout=30) as response:
             status=response.status
-            response.read(65537)
+            body=response.read(65537)
+            if len(body)<=65536:
+                response_digest=sha256(body).hexdigest()
+                response_kind='http_acknowledgement' if 200<=status<300 else 'http_error'
+            else:
+                response_kind='oversized_response'
+    except HTTPError as exc:
+        status=exc.code
+        response_kind='http_error'
+        exc.close()
     except Exception:
         pass
     with closing(ledger.connect()) as conn,conn:
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute("UPDATE live_attempts SET state='outcome_unknown',http_status=? WHERE job_key=? AND agent=? AND state='in_flight'",(status,key,agent)).rowcount!=1:
             raise ValueError("Attempt requires reconciliation")
+        conn.execute("""CREATE TABLE IF NOT EXISTS live_response_evidence(
+            job_key TEXT PRIMARY KEY REFERENCES live_attempts(job_key),
+            response_kind TEXT NOT NULL, response_digest TEXT,
+            recorded_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
+        conn.execute("INSERT INTO live_response_evidence(job_key,response_kind,response_digest) VALUES(?,?,?)",(key,response_kind,response_digest))
         conn.execute("UPDATE application_queue SET state='outcome_unknown' WHERE job_key=?",(key,))
         conn.execute("UPDATE claims SET status='outcome_unknown' WHERE job_key=?",(key,))
-        conn.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"live_in_flight","outcome_unknown","receipt_verification_pending"))
-    return {"state":"outcome_unknown","http_status":status,"submitted":None,"retry_allowed":False}
+        conn.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"live_in_flight","outcome_unknown",response_kind))
+    return {"state":"outcome_unknown","http_status":status,"response_kind":response_kind,"employer_verified":False,"submitted":None,"retry_allowed":False}
