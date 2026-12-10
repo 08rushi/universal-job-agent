@@ -72,3 +72,17 @@ def execute_greenhouse(db,key,agent,profile,*,authorized_board,answers,resume,at
         conn.execute("UPDATE claims SET status='outcome_unknown' WHERE job_key=?",(key,))
         conn.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"live_in_flight","outcome_unknown",response_kind))
     return {"state":"outcome_unknown","http_status":status,"response_kind":response_kind,"employer_verified":False,"submitted":None,"retry_allowed":False}
+
+
+def recover_interrupted(db,key,agent,*,worker_stopped=False):
+    if worker_stopped is not True:
+        raise ValueError("Confirm original worker has stopped")
+    ledger=Assisted(db).ledger
+    with closing(ledger.connect()) as conn,conn:
+        conn.execute("BEGIN IMMEDIATE")
+        if conn.execute("UPDATE live_attempts SET state='outcome_unknown' WHERE job_key=? AND agent=? AND state='in_flight'",(key,agent)).rowcount!=1:
+            raise ValueError("No owned interrupted live attempt")
+        conn.execute("UPDATE application_queue SET state='outcome_unknown' WHERE job_key=?",(key,))
+        conn.execute("UPDATE claims SET status='outcome_unknown' WHERE job_key=?",(key,))
+        conn.execute("INSERT INTO application_events(job_key,agent,previous,state,reason) VALUES(?,?,?,?,?)",(key,agent,"live_in_flight","outcome_unknown","interrupted_live_attempt"))
+    return {"state":"outcome_unknown","submitted":None,"retry_allowed":False}
