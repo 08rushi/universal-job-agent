@@ -5,6 +5,7 @@ from portals.permissions import permission
 from portals.form_plan import schema
 from portals.browser_validation import fingerprint, validate_preview
 from assisted_application import Assisted
+from portals.custom_questions import review_questions
 
 def prepare_hosted(browser,db,key,agent,profile,answers,resume,*,url,attachment_policy,reviewed_schema=None):
     import json
@@ -40,11 +41,12 @@ def prepare_hosted(browser,db,key,agent,profile,answers,resume,*,url,attachment_
         if not fields or len(fields)>300:
             raise ValueError("Form unavailable or unsupported")
         digest=fingerprint(fields)
+        questions=review_questions(fields,answers)
         if reviewed_schema is None:
-            return {'application_url':target,'schema_digest':digest,'fields':fields,'review_required':True,'submitted':False}
+            return {'application_url':target,'schema_digest':digest,'fields':fields,'questions':questions,'review_required':True,'submitted':False}
         validation=validate_preview(page,policy['portal'],answers,resume,attachment_policy=attachment_policy,reviewed_schema=reviewed_schema)
         if not validation['ready']:
-            return {'application_url':target,'schema_digest':digest,'missing_required':validation['missing_required'],'review':validation['plan']['review'],'review_required':True,'submitted':False}
+            return {'application_url':target,'schema_digest':digest,'questions':questions,'missing_required':validation['missing_required'],'review':validation['plan']['review'],'review_required':True,'submitted':False}
     finally:
         context.close()
     prepared=assisted.prepare(key,agent,profile,answers,resume,fields)

@@ -42,3 +42,12 @@ def grouped_questions(fields):
         elif kind=="select-one":
             g["options"].extend(f.get("options",[]))
     return list(groups.values())
+
+def review_questions(fields, answers, *, overseas=None):
+    result=[]
+    for group in grouped_questions(fields):
+        candidates=[suggest(label,answers,overseas=overseas) for label in group["labels"]]
+        known=[c for c in candidates if c is not None]
+        suggestion=known[0] if len(known)==1 else None
+        result.append({**group,"suggestion":suggestion,"review_required":True})
+    return result
