@@ -48,3 +48,18 @@ class AssistedTests(unittest.TestCase):
         path.write_bytes(b"%PDF-fixture")
         result=self.a.prepare(self.key,"gemini",self.profile,self.answers,path,self.fields)
         self.assertFalse(result["submitted"])
+
+    def test_interrupted_recovery(self):
+        token=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)["preparation_token"]
+        self.a.begin(self.key,"gemini",token,reviewed=True)
+        result=self.a.mark_interrupted(self.key,"gemini","network_error")
+        self.assertIsNone(result["submitted"])
+        self.assertFalse(result["retry_allowed"])
+        self.assertEqual(self.a.pending("gemini")[0]["state"],"outcome_unknown")
+        with self.assertRaises(ValueError):
+            self.a.begin(self.key,"gemini",token,reviewed=True)
+        self.a.attest(self.key,"gemini","synthetic receipt")
+        self.assertEqual(self.a.pending("gemini"),[])
+        report=build_report(self.db,datetime.now(IST).date().isoformat())
+        self.assertEqual(report["totals"]["submitted"],0)
+        self.assertEqual(report["agents"]["gemini"]["candidate_reported"],1)
