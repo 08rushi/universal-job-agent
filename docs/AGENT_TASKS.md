@@ -29,15 +29,15 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 - [x] F01 IMPLEMENTED - Local browser fixtures cover reviewed controls, attachments and consent.
 - [x] F02 IMPLEMENTED - Discovery evidence, field indices, required questions and application links are in the local review workflow.
 - [x] F03 IMPLEMENTED - See the [portal matrix](APPLICATIONS.md).
-- [ ] F04 NEXT after Q02 — Wire an Android read-only runner to existing CLIs and preserve a durable run status. Exercise reboot and missed-run behavior on the device.
+- [ ] F04 DEVICE TRIAL PENDING - Runner and durable status implemented. Exercise locked-screen, reboot and late start on one device.
 - [ ] F05 PILOT PENDING - Synthetic handoff and receipt checklist verified. An approved real vacancy and candidate review are required for L07.
-- [ ] F06 NEXT after F04 — Verify approved read-only Gmail OAuth and wire unambiguous tracking into the daily report.
+- [ ] F06 OAUTH TRIAL PENDING - Read-only cursor, review and reports implemented. Verify with an approved mailbox.
 
 ## Gemini · QA and tester
 
 - [x] Q01 IMPLEMENTED — Replace hardcoded Edge in fixture tests with reproducible Playwright Chromium setup. Verify on Linux and Windows where available.
 - [x] Q02 IMPLEMENTED — Add CI for unit and browser fixtures without private credentials or paid dependencies.
-- [ ] Q03 NEXT after F04 — Witness the locked-device 08:00 IST run, restart recovery, duplicate prevention and report shortfalls. Record device and timestamps.
+- [ ] Q03 DEVICE EVIDENCE PENDING - Controlled recovery and shortfalls tested. Record actual device timestamps and verify no repeated claims.
 - [ ] Q04 NEXT after B03, B04 and F05 — Independently test races, unknown attempts, consent handoffs and receipt attribution. Verify free fallback before claiming it works.
 
 ## GitHub Copilot Free · VS Code helper

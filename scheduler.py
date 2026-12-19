@@ -50,7 +50,9 @@ class Scheduler:
                 if not isinstance(result,dict) or result.get("submitted")!=0 or result.get("mode")!="dry-run":
                     raise ValueError("Expected dry-run result")
                 reserved=len(result["reserved"])
-                state="partial" if result.get("errors") else "complete"
+                degraded = any(item.get("analysis_status") in ("failed", "budget_exhausted")
+                               for item in result.get("review", []))
+                state="partial" if result.get("errors") or degraded else "complete"
             except Exception:
                 pass
             with closing(self.connect()) as db,db:
@@ -67,10 +69,10 @@ class Scheduler:
             if db.execute("UPDATE scheduled_runs SET state='interrupted',finished=? WHERE day=? AND agent=? AND state='running'",(datetime.now(IST).isoformat(),day,agent)).rowcount!=1:
                 raise ValueError("No running record")
 
-def configured_worker():
+def configuration(root=ROOT):
     if CONFIG["live_submission"] is not False:
         raise ValueError("Live submission unsupported")
-    with SETTINGS.open(encoding="utf-8") as stream:
+    with (root/"private"/"scheduler.json").open(encoding="utf-8") as stream:
         raw=stream.read(65537)
     if len(raw)>65536:
         raise ValueError("Scheduler configuration too large")
@@ -81,7 +83,10 @@ def configured_worker():
     for item in settings.get("sources",[]):
         kind=item["kind"]
         if kind=="json":
-            sources.append(JsonSource(ROOT/item["path"]))
+            path = (root / item["path"]).resolve()
+            if not path.is_relative_to((root / "private").resolve()) or not path.is_file():
+                raise ValueError("Expected private export")
+            sources.append(JsonSource(path))
         elif kind=="greenhouse":
             sources.append(GreenhouseSource(item["board"],item["company"]))
         elif kind=="lever":
@@ -90,11 +95,17 @@ def configured_worker():
             raise ValueError("Unsupported source")
     if not sources:
         raise ValueError("No approved sources")
-    profile=load_profile(ROOT/"private"/"profile.json")
+    profile=load_profile(root/"private"/"profile.json")
     providers=settings.get("ai_providers",{})
     if not isinstance(providers,dict) or any(a not in ("gemini","antigravity") or p!=a for a,p in providers.items()):
         raise ValueError("Unsupported provider mapping")
-    return lambda agent:run(agent,profile,sources,DB,ai_provider=providers.get(agent))
+    if type(settings.get("gmail", False)) is not bool:
+        raise ValueError("Expected boolean Gmail opt-in")
+    db = root / "private" / "jobs.sqlite"
+    return settings, lambda agent:run(agent,profile,sources,db,ai_provider=providers.get(agent))
+
+def configured_worker():
+    return configuration()[1]
 
 def main():
     parser=argparse.ArgumentParser()

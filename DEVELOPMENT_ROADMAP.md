@@ -2,6 +2,10 @@
 
 Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
 
+## Phase 4 implementation and open trials
+
+The [deployment guide](deployment/README.md) covers the installer, 08:00 IST tick, recovery, provider diagnostics, resumable read-only Gmail windows and local report delivery. Controlled restart and public discovery tests passed. Device acceptance, live provider independence, Gmail consent and any second host remain open. Keep L07 gated.
+
 ## Phase 3 delivery
 
 C02 and C03 now share a reviewed preparation path for Greenhouse and Lever with manual fallback. The [portal matrix and operator guide](docs/APPLICATIONS.md) cover supported actions, resume checks, consent, conditional controls and recovery. [Public inspection](PORTAL_VALIDATION.md) verified read-only schemas only. The controlled browser and CLI tests exercise handoff without a real application. An employer-confirmed pilot remains in L07.

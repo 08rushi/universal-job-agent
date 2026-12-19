@@ -1,5 +1,9 @@
 # Project status
 
+## Phase 4 operations - 19 December 2026
+
+A temporary Windows workspace exercised the scheduled path at a simulated 08:00 IST with a synthetic profile. Each worker observed 225 GitLab Greenhouse listings with zero eligible jobs, reservations or submissions. The second tick reused the report. The three observations cover the same board. Controlled fixtures exercised boot commands, log rotation, provider failure isolation, mail pagination and report recovery. No connected Android device, approved mailbox token or authenticated provider configuration was available for this trial. See the [device checklist](deployment/README.md).
+
 ## Phase 3 application preparation - 19 December 2026
 
 The [application guide](docs/APPLICATIONS.md) describes the candidate-operated workflow and current portal boundaries. Both public form fingerprints were stable across repeated read-only visits. Synthetic tests cover the CLI, browser preparation, consent, file integrity and single-use handoff. No private answers were sent to employers. No real submission or employer confirmation was attempted.
