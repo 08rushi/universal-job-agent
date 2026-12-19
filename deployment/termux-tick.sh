@@ -7,4 +7,4 @@ log=private/scheduler.log
 if test -f "$log" && test "$(wc -c < "$log")" -ge 262144; then
   mv -f "$log" "$log.1"
 fi
-exec python operations.py >> "$log" 2>/dev/null
+exec python operations.py --cron >> "$log" 2>/dev/null

@@ -141,6 +141,8 @@ def main():
             p.error("Provide --fields and --review. See docs/APPLICATIONS.md")
         inputs = load_inputs(args, private, url)
         result = service.prepare(key, agent, **inputs, issue_token=False)
+        if result["url"] != url:
+            raise ValueError("Vacancy URL changed. Inspect the current posting again.")
         summary = {k:result[k] for k in ("company","title","application_url","state","schema_digest",
                                           "missing_required","manual_steps","submitted","remote_filled")}
         summary["mapped_indices"] = [action["index"] for action in result["plan"]["actions"]]

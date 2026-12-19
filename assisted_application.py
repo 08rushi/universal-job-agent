@@ -64,7 +64,10 @@ class Assisted:
         result = build_plan(fields, policy["portal"], answers, path,
                             reviewed_schema=schema_digest if reviewed_schema is None else reviewed_schema,
                             selections={} if selections is None else selections, manual_indices=manual_indices)
-        digest = self.review_digest(fields, result["actions"], path, result["manual_steps"])
+        plan_digest = self.review_digest(fields, result["actions"], path, result["manual_steps"])
+        # Bind the preview to the exact reservation, even if it changes before token issuance.
+        digest = sha256(json.dumps([key, agent, row[0], plan_digest],
+                                   separators=(",", ":")).encode()).hexdigest()
         preview = {"job_key":key, "agent":agent, "url":job["url"], "company":job["company"],
                    "title":job["title"], "application_url":application_url(job["url"]),
                    "plan":result, "mode":"assisted", "submitted":False, "remote_filled":False,

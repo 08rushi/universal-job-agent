@@ -83,6 +83,21 @@ class AssistedTests(unittest.TestCase):
         self.assertEqual(report["totals"]["submitted"],0)
         self.assertEqual(report["agents"]["gemini"]["candidate_reported"],1)
 
+    def test_preview_bound_to_original_vacancy(self):
+        import json
+        from contextlib import closing
+        args = (self.key, "gemini", self.profile, self.answers, self.resume, self.fields)
+        options = dict(attachment_policy=self.policy, reviewed_schema=fingerprint(self.fields))
+        preview = self.a.prepare(*args, **options, issue_token=False)
+        with closing(self.a.ledger.connect()) as db, db:
+            db.execute("UPDATE application_queue SET payload=? WHERE job_key=?",
+                       (json.dumps(dict(self.job, company="Changed")), self.key))
+        fresh = self.a.prepare(*args, **options)
+        with self.assertRaises(ValueError):
+            self.a.begin(self.key, "gemini", fresh["preparation_token"], reviewed=True,
+                         review_digest=preview["review_digest"])
+        self.assertEqual(self.a.pending("gemini"), [])
+
     def test_changed_resume_and_answers(self):
         prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields,
                                 attachment_policy=self.policy, reviewed_schema=fingerprint(self.fields))
