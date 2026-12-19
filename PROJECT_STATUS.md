@@ -1,5 +1,14 @@
 # Project status
 
+## Phase 1 integration - 19 December 2026
+
+The integrated code includes the scheduler, read-only mail review, evidence extraction, browser fixtures, assisted handoffs and cross-path attempt guard. Production submission, verified employer receipts, unattended ChatGPT, Android deployment and cloud fallback remain unverified. Follow the [current roadmap](DEVELOPMENT_ROADMAP.md) for remaining work and [README](README.md) for test commands.
+
+## Historical milestones
+
+The dated and incremental notes below describe earlier snapshots. Their pending lists and test counts are historical.
+
+
 - Android Termux, Termux:Boot, Python, Git, tmux and Cronie installed per user.
 - Cron daemon and boot recovery not yet verified.
 - PC workspace recreated.

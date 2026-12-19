@@ -1,7 +1,24 @@
 # Universal Job Agent
 
-Android-first job discovery and application agent. Development scaffold; no live submissions implemented.
+A Python job-search assistant for a single private SQLite workspace. It discovers vacancies, screens verified facts, reserves jobs across three agent identities and produces daily reports. The scheduled path runs in dry-run mode. A reservation, candidate report or HTTP acknowledgement does not establish a verified application.
 
-Daily target: 08:00 Asia/Kolkata. Pune and fully remote first, global fallback. Minimum skills match 55%. Target 12–15 applications per agent, subject to eligibility and availability. Shared deduplication. No paid hosting.
+## Local dry run
 
-Never fabricate candidate details or bypass portal controls. Use permitted application interfaces only. Resume and credentials stay outside Git.
+Use Python 3.12 in an isolated environment. Run from the repository root. Keep the verified profile, resume, answers, mailbox credentials and database under ignored private/ storage. Never commit them.
+
+1. Install resume readers with `python -m pip install -r requirements.txt`. Read-only Gmail access has separate dependencies in requirements-gmail.txt.
+2. Copy profile.example.json to private/profile.json and enter verified skills and experience. Save an authorized JSON array of listings to private/jobs.json.
+3. Run `python agent_cli.py --agent gemini --json private/jobs.json` and then `python reporting.py`. The agent name identifies a reservation owner. No model call is needed. Reports are written under reports/YYYY-MM-DD/.
+4. For approved public feeds use `--greenhouse BOARD COMPANY` or `--lever BOARD COMPANY us` (or eu). Missing salary, skills or other facts may require review. Optional AI analysis is advisory and must use public text only.
+
+The target is 12-15 applications per agent per day, subject to eligibility. Default reservation capacity is 15. Full-time roles require at least 55% skill overlap and confirmed annual pay of INR 10 lakh. Pune and fully remote roles rank first. Check geographic restrictions manually. Screening currently rejects candidates below three years even though policy calls this a preference.
+
+## Verification
+
+Install browser fixtures with `python -m pip install -r requirements-browser.txt`. Windows defaults to installed Edge. On Linux use `python -m playwright install --with-deps chromium`. Set JOB_AGENT_TEST_BROWSER to chromium to select Playwright Chromium on Windows. Run `python -m unittest discover -v`. Without Playwright, browser fixtures skip. CI requires a full run with no skips.
+
+## Operating limits
+
+Use one active host. Keep live submission disabled. The separate Greenhouse employer API path requires employer credentials and explicit approval. It has no verified production pilot. Do not supply live credentials to tests. Never retry an uncertain application automatically.
+
+See the [roadmap](DEVELOPMENT_ROADMAP.md), [Termux runbook](deployment/README.md), [working rules](WORKING_RULES.md), [architecture](ARCHITECTURE_RULES.md) and [historical evidence](PROJECT_STATUS.md).

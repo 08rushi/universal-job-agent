@@ -1,0 +1,35 @@
+name: Tests
+on:
+  pull_request:
+    branches: [develop]
+  push:
+    branches: [develop]
+permissions:
+  contents: read
+jobs:
+  fixtures:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      JOB_AGENT_TEST_BROWSER: chromium
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -r requirements-browser.txt -r requirements-gmail.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Run all fixtures and reject skips
+        shell: python {0}
+        run: |
+          import unittest
+          suite = unittest.defaultTestLoader.discover(".")
+          result = unittest.TextTestRunner(verbosity=2).run(suite)
+          if not result.testsRun or result.skipped or not result.wasSuccessful():
+              raise SystemExit(1)

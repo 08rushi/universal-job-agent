@@ -14,4 +14,5 @@ Report reservations separately from actual submissions. Current engine cannot su
 Do not bypass CAPTCHA, OTP, access controls or portal restrictions.
 Keep resumes, tokens and candidate answers private. Do not send them to external AI services.
 Use one shared database on one host. Do not synchronize SQLite files across active hosts.
-Report shortages and source errors. Current reservation cap is 15 per agent per IST day.
+Report shortages and source errors. Default reservation capacity is 15 per agent per IST day; explicit approved capacity may be higher.
+For single-host scheduling see deployment/README.md. Agent labels are not proof of autonomous provider execution. Do not enable multiple independent hosts.

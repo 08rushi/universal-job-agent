@@ -1,0 +1,115 @@
+"""Single-host daily dry-run scheduler. No automatic takeover or live submission."""
+import argparse
+import json
+import sqlite3
+from contextlib import closing
+from datetime import datetime,time
+from pathlib import Path
+from engine import CONFIG
+from reporting import IST
+from agent_cli import run
+from profile import load_profile
+from discovery.sources import JsonSource,GreenhouseSource,LeverSource
+
+ROOT=Path(__file__).resolve().parent
+DB=ROOT/"private"/"jobs.sqlite"
+SETTINGS=ROOT/"private"/"scheduler.json"
+
+class Scheduler:
+    def __init__(self,path=DB):
+        self.path=Path(path)
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        with closing(self.connect()) as db,db:
+            db.execute("""CREATE TABLE IF NOT EXISTS scheduled_runs(
+                day TEXT NOT NULL, agent TEXT NOT NULL, state TEXT NOT NULL,
+                started TEXT NOT NULL, finished TEXT, reserved INTEGER,
+                PRIMARY KEY(day,agent))""")
+    def connect(self):
+        return sqlite3.connect(self.path,timeout=15)
+    def tick(self,worker,now=None):
+        now=now or datetime.now(IST)
+        if now.tzinfo is None:
+            raise ValueError("Timezone required")
+        now=now.astimezone(IST)
+        if now.time()<time.fromisoformat(CONFIG["schedule"]):
+            return []
+        day=now.date().isoformat()
+        results=[]
+        for agent in CONFIG["agents"]:
+            with closing(self.connect()) as db,db:
+                db.execute("BEGIN IMMEDIATE")
+                # Never start a new run while an unresolved prior run exists.
+                if db.execute("SELECT 1 FROM scheduled_runs WHERE agent=? AND state='running'",(agent,)).fetchone():
+                    continue
+                if not db.execute("INSERT OR IGNORE INTO scheduled_runs(day,agent,state,started) VALUES(?,?,'running',?)",(day,agent,now.isoformat())).rowcount:
+                    continue
+            state="failed"
+            reserved=None
+            try:
+                result=worker(agent)
+                if not isinstance(result,dict) or result.get("submitted")!=0 or result.get("mode")!="dry-run":
+                    raise ValueError("Expected dry-run result")
+                reserved=len(result["reserved"])
+                state="partial" if result.get("errors") else "complete"
+            except Exception:
+                pass
+            with closing(self.connect()) as db,db:
+                db.execute("UPDATE scheduled_runs SET state=?,finished=?,reserved=? WHERE day=? AND agent=? AND state='running'",(state,datetime.now(IST).isoformat(),reserved,day,agent))
+            results.append({"day":day,"agent":agent,"state":state,"reserved":reserved})
+        return results
+    def history(self):
+        with closing(self.connect()) as db:
+            db.row_factory=sqlite3.Row
+            return [dict(row) for row in db.execute("SELECT * FROM scheduled_runs ORDER BY day DESC,agent LIMIT 90")]
+    def acknowledge_interrupted(self,day,agent):
+        # Operator must independently establish worker has stopped.
+        with closing(self.connect()) as db,db:
+            if db.execute("UPDATE scheduled_runs SET state='interrupted',finished=? WHERE day=? AND agent=? AND state='running'",(datetime.now(IST).isoformat(),day,agent)).rowcount!=1:
+                raise ValueError("No running record")
+
+def configured_worker():
+    if CONFIG["live_submission"] is not False:
+        raise ValueError("Live submission unsupported")
+    with SETTINGS.open(encoding="utf-8") as stream:
+        raw=stream.read(65537)
+    if len(raw)>65536:
+        raise ValueError("Scheduler configuration too large")
+    settings=json.loads(raw)
+    if settings.get("enabled") is not True or settings.get("host_role")!="primary":
+        raise ValueError("Primary scheduler not enabled")
+    sources=[]
+    for item in settings.get("sources",[]):
+        kind=item["kind"]
+        if kind=="json":
+            sources.append(JsonSource(ROOT/item["path"]))
+        elif kind=="greenhouse":
+            sources.append(GreenhouseSource(item["board"],item["company"]))
+        elif kind=="lever":
+            sources.append(LeverSource(item["board"],item["company"],region=item.get("region","us")))
+        else:
+            raise ValueError("Unsupported source")
+    if not sources:
+        raise ValueError("No approved sources")
+    profile=load_profile(ROOT/"private"/"profile.json")
+    providers=settings.get("ai_providers",{})
+    if not isinstance(providers,dict) or any(a not in ("gemini","antigravity") or p!=a for a,p in providers.items()):
+        raise ValueError("Unsupported provider mapping")
+    return lambda agent:run(agent,profile,sources,DB,ai_provider=providers.get(agent))
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument("--history",action="store_true")
+    parser.add_argument("--acknowledge-stopped",nargs=2,metavar=("DAY","AGENT"))
+    args=parser.parse_args()
+    scheduler=Scheduler()
+    if args.history:
+        result=scheduler.history()
+    elif args.acknowledge_stopped:
+        scheduler.acknowledge_interrupted(*args.acknowledge_stopped)
+        result={"state":"interrupted"}
+    else:
+        result=scheduler.tick(configured_worker())
+    print(json.dumps(result))
+
+if __name__=="__main__":
+    main()

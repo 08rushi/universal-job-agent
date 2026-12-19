@@ -1,20 +1,26 @@
-# Universal Job Agent — parallel development roadmap
-Baseline: develop b556c30, 41 tests passed; live synthetic Gemini and Antigravity verified separately, ChatGPT interactive only. No production submissions or independent cloud hosting verified.
-Lead owns feature/lead-agent; cloud worker owns feature/cloud-agent. Both branch from develop and submit PRs to develop. This file is the task queue; WORKING_RULES.md is mandatory. Task IDs are stable. Only the first ready task per agent is active. Subsequent tasks unlock after preceding PR is approved AND merged, dependencies met, and branch synchronized. Do not start blocked work. Lead updates roadmap via PR; cloud reports progress in issue/PR comments, not this file.
-## Lead agent tasks
-- [ ] L01 (ACTIVE, P0): shared persistent skill-attempt budget and dynamic AI adapter contract. Own coordination.py, live_skill.py, skill_execution.py, ai_gateway.py and corresponding tests. Count retries atomically, fail closed, validate evidence, no personal data or live paid calls in tests. Acceptance: concurrency, exhausted budget, timeout, malformed output, unknown provider tests; no false cloud verification.
-- [ ] L02 (P0, after L01): AI extraction of public job requirements with evidence spans, prompt-injection isolation, normalized skill vocabulary, confidence/review flags. Own job_analysis.py and new AI analysis module. Never promote unsupported hints to facts.
-- [ ] L03 (P0, after L02 and C01): integrate verified candidate profile locally with discovery, screening and ranking; keep identity/resume private. Own screening.py, profile.py, agent_cli.py and integration tests. Require full-time, >=55% skill match, >=10 LPA confirmed, 3+ experience preference; Pune/remote first then worldwide. Unknowns go to review. Resolve hard 15 cap: target 12–15 per agent, additional eligible jobs only within approved budgets.
-- [ ] L04 (P0, after C02): central queue, durable submission state, idempotency and reconciliation; own application_queue.py, execution.py, submission.py. Never retry ambiguous submissions; distinguish dry run, attempted, confirmed and unknown. Require evidence and permitted workflow before real submission.
-- [ ] L05 (P1): autonomous ChatGPT transport and universal skill distribution, Android-first scheduler at 08:00 IST, free cloud fallback feasibility. No claims of independent operation without actual offline test. Own skills/, scheduler and deployment modules. No paid resources.
-- [ ] L06 (P1): Gmail OAuth, recruiter follow-up review and consolidated reports; own gmail*, reporting.py. Read-only by default, verified consent for send, privacy and retention controls.
-- [ ] L07 (P1, after C04): integration acceptance, security review, deployment rollback, end-to-end authorized pilot and release PR. No production activation without explicit user approval.
-## Cloud agent tasks
-- [ ] C01 (ACTIVE, P0): Lever read-only discovery source and normalized public listing coverage. Own discovery/sources.py, discovery/normalizer.py, discovery/pipeline.py, portals/lever.py and related tests only. Reuse existing source and canonical identity contracts; verify US/EU endpoints, bounded pagination/timeouts, dedup, malformed payload, 429 handling and unknown salary/experience. Mock network in tests; optional public read-only smoke test separately documented. Do not change screening, AI, queue or credentials. Deliver PR to develop with test evidence and limitations.
-- [ ] C02 (P0, after C01): Greenhouse/Lever hosted form inspection and safe preparation on local fixtures; own portals/browser.py, portals/form_plan.py, portals/adapters.py, portal_check.py and tests. Reuse shared form mapping; cover radio/select/checkbox, uploads, required vs optional, consent/manual questions, navigation restrictions, challenge detection. No live form writes or submission.
-- [ ] C03 (P0, after C02): portal feasibility matrix for LinkedIn, Naukri, Indeed, Ashby, Workday, Workable and company sites. Implement only documented permitted read-only discovery or authorized interfaces. No scraping bypass, CAPTCHA/MFA bypass or unauthorized submission. Record blockers and direct application URLs. Coordinate shared source contracts with lead.
-- [ ] C04 (P1, after C03): CI and portal regression suite, Windows/Linux compatibility, mocked HTTP/browser fixtures, dependency/security checks, performance baseline. Own .github/workflows and new test infrastructure; coordinate edits to shared tests. No paid CI or secrets.
-## Handoff and gates
-Cloud starts C01 now after reading both documents; lead starts L01 independently. For each task: issue/PR references ID, base SHA, scope, test commands/results, security/privacy impact, performance evidence where relevant, known limitations. Lead reviews exact head SHA, independently tests and requests changes or approves. Cloud fixes same PR and waits for re-review; no next task until approved and merged. After merge fetch develop, fast-forward/rebase own clean branch without rewriting shared history; if divergence/conflict stop and coordinate. Lead PRs require independent review (cloud or human); no self-approval. If GitHub identity prevents formal approval, record review evidence and ask human/independent reviewer; do not bypass.
-## Release priorities
-P0 portal feasibility and actual AI analysis before scheduler/hosting. All application paths must comply with portal permissions, truthful candidate answers and verified receipts. Production activation requires explicit user approval and successful end-to-end pilot. Zero hosting spend; report shortfalls instead of weakening filters. Unknown requirements, conflicting contracts, secrets, costs or permissions are blockers, not assumptions.
+# Delivery roadmap
+
+Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
+
+## Phase 1 integration baseline
+
+| Track | Included | Acceptance still needed |
+|---|---|---|
+| L01, L02, B01, B02 | Atomic provider budgets, deterministic evidence, Gemini and Antigravity extraction using shared visible text | Verify real public vacancy coverage and semantics before accepting any facts |
+| C01, L03 | JSON, Greenhouse and Lever discovery, screening, advisory scoring, configurable daily reservations | Review and persist missing structured facts, then re-screen |
+| L04 | Durable simulation events, recovery and duplicate guards across attempt paths | Mock the employer transport and verify receipt attribution and recovery |
+| L05 | Single-host IST scheduler, disabled example and Termux scripts | Locked-device, missed-run, reboot and failover evidence. Unattended ChatGPT remains unverified |
+| L06 | Read-only mail sync, local review, drafts, per-agent and consolidated reports | OAuth pilot, token protection, retention, verified confirmations and report delivery |
+| C02, D01 through F21.03 | Hosted inspection, local conditional controls, reviewed handoff, company mappings and gated Greenhouse API code | Resolve required questions and validate current live forms with permission. See [inspection records](PORTAL_VALIDATION.md) |
+| C04 | Browser fixtures and CI workflow | Verify remote checks, dependency review, performance baseline and branch protection |
+
+## Release order
+
+1. **Phase 2 / L03**. Persist reviewer-approved vacancy facts with evidence. Confirm India eligibility before ranking remote jobs. Resolve the three-year preference versus hard rejection and worldwide fallback. Demonstrate one eligible reservation across two agents and no reservation for an unknown salary.
+2. **Phase 3 / C02 and C03**. Verify the complete candidate handoff, resume integrity, conditional questions and consent review. Document permitted actions for LinkedIn, Naukri, Indeed, Ashby, Workday, Workable and direct company sites. Keep unsupported routes manual.
+3. **Phase 4 / L05 and L06**. Demonstrate 08:00 IST scheduling and recovery on one Android device, independent provider operation, read-only mail and correct reporting. Require an authenticated coordinator and zero-cost proof before adding another host.
+4. **L07 release gate**. Review privacy, migration and rollback. Obtain explicit approval for one permitted real application. Link a genuine receipt to that job, show that retries stay blocked on uncertain results and verify the report before expanding.
+
+## Integration history
+
+Phase 1 includes PR #2 (team workflow), #3 (listing evidence), #4 (AI extraction), #5 including #6 (screening and simulation), L05 at 37d7392, #7 including #8 (mail and assisted applications), and the continuation through efaf843. PR #3 and #4 share one bounded parser. The earlier L01-C01 baseline was 6646c67. Consult Git history for the original milestone checklists.
