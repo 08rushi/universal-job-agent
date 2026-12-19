@@ -81,7 +81,7 @@ class ProductionTests(unittest.TestCase):
                 fetch.assert_called_once()
 
     def test_private_provider_config_does_not_leak_or_mix_credentials(self):
-        from operations import cron_credentials
+        from scheduler import cron_credentials
         with TemporaryDirectory() as tmp:
             private = Path(tmp)
             secrets = private / "gemini.json"
@@ -101,7 +101,6 @@ class ProductionTests(unittest.TestCase):
 
     def test_cron_credentials_scoped_to_gemini_only(self):
         from ai_gateway import scheduled_credentials
-        from operations import daily
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             private = root / "private"
@@ -113,16 +112,47 @@ class ProductionTests(unittest.TestCase):
             path.write_text(json.dumps(sample))
             path.chmod(0o600)
             observed = {}
-            def worker(agent):
+            def worker(agent, *args, **kwargs):
                 observed[agent] = scheduled_credentials.get()
                 if agent == "gemini":
                     raise RuntimeError("fixture-secret")
                 return {"mode": "dry-run", "submitted": 0, "reserved": []}
-            result = daily(root, datetime.now(IST).replace(hour=9), settings, worker, False)
+            settings.update(enabled=True, host_role="primary", sources=[dict(kind="json", path="private/jobs.json")])
+            (private/"scheduler.json").write_text(json.dumps(settings))
+            (private/"profile.json").write_text('{"skills":["react"]}')
+            (private/"jobs.json").write_text("[]")
+            with patch("scheduler.run", side_effect=worker), patch.dict("os.environ", GEMINI_API_KEY="ambient"):
+                result = cycle(root, datetime.now(IST).replace(hour=9))
             self.assertEqual(observed, {"chatgpt": None, "antigravity": None, "gemini": sample})
             self.assertIsNone(scheduled_credentials.get())
             self.assertNotIn("fixture-secret", json.dumps(result))
             self.assertEqual(result["state"], "partial")
+
+    def test_direct_scheduler_honors_selected_credentials(self):
+        from scheduler import configuration
+        from ai_gateway import scheduled_credentials
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private = root / "private"
+            private.mkdir(mode=0o700)
+            settings = dict(enabled=True, host_role="primary", gemini_credentials="private_file",
+                            ai_providers={"gemini":"gemini"}, sources=[dict(kind="json", path="private/jobs.json")])
+            (private/"scheduler.json").write_text(json.dumps(settings))
+            (private/"profile.json").write_text('{"skills":["react"]}')
+            (private/"jobs.json").write_text("[]")
+            key = private/"gemini.json"
+            key.write_text(json.dumps(dict(GEMINI_API_KEY="file", JOB_AGENT_GEMINI_MODEL="gemini-fixture",
+                                           JOB_AGENT_GEMINI_FREE_TIER="confirmed")))
+            key.chmod(0o600)
+            with patch.dict("os.environ", GEMINI_API_KEY="ambient"), patch("scheduler.run",
+                    side_effect=lambda *a, **kw: scheduled_credentials.get()):
+                _, worker = configuration(root)
+                self.assertEqual(worker("gemini")["GEMINI_API_KEY"], "file")
+                self.assertIsNone(worker("chatgpt"))
+                self.assertIsNone(scheduled_credentials.get())
+                key.unlink()
+                with self.assertRaises(ValueError):
+                    worker("gemini")
 
     def test_bad_reviewer_and_resume(self):
         with TemporaryDirectory() as tmp:
