@@ -197,6 +197,12 @@ class ApplicationTests(unittest.TestCase):
         self.assertFalse(result["submitted"])
 
     def test_cli_preview_handoff_and_recovery(self):
+        self.cli_workflow(False)
+
+    def test_end_to_end_pilot(self):
+        self.cli_workflow(True)
+
+    def cli_workflow(self, pilot):
         from assisted_cli import main
         import io
         private = self.root/"private"
@@ -210,9 +216,12 @@ class ApplicationTests(unittest.TestCase):
                       attachment={k:v for k,v in self.policy.items() if k!="private_root"})
         (private/"review.json").write_text(json.dumps(review))
         row, = run("gemini", PROFILE, [Source("fixture",[self.job])],private/"jobs.sqlite")["reserved"]
+        from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+        signer = Ed25519PrivateKey.generate()
+        (private/"reviewer.pub").write_text(signer.public_key().public_bytes_raw().hex())
         def invoke(action,*options):
             output = io.StringIO()
-            with patch("assisted_cli.refresh_fields",return_value=self.fields),patch("assisted_cli.ROOT",self.root),patch("sys.stdout",output),patch("builtins.input",return_value="HANDOFF"),patch("sys.argv",
+            with patch("assisted_cli.refresh_fields",return_value=self.fields),patch("assisted_cli.ROOT",self.root),patch("sys.stdout",output),patch("builtins.input",return_value="APPROVE ONE PILOT" if pilot else "HANDOFF"),patch("sys.argv",
                     ["assisted_cli.py",action,row["job_key"],"--agent","gemini",*options]):
                 main()
             self.assertNotIn(self.answers["email"], output.getvalue())
@@ -220,6 +229,26 @@ class ApplicationTests(unittest.TestCase):
             return output.getvalue()
         args = ["--fields",str(private/"fields.json"),"--review",str(private/"review.json")]
         self.assertIn("ready_for_review",invoke("preview",*args))
+        if pilot:
+            args.append("--pilot")
         self.assertIn("handed_off",invoke("prepare",*args))
         self.assertIn("outcome_unknown",invoke("interrupt"))
         self.assertIn("outcome_unknown",invoke("pending"))
+        if pilot:
+            from pilot import challenge, reconcile
+            from receipt_review import sign
+            from reporting import IST, build_report, write_report
+            from datetime import datetime
+            db = private/"jobs.sqlite"
+            Assisted(db).attest(row["job_key"], "gemini", "fixture-ref")
+            fields = challenge(db)
+            now = datetime.now(IST)
+            with self.assertRaises(ValueError):
+                sign(fields, "different-ref", now.isoformat(), signer)
+            receipt = sign(fields, "fixture-ref", now.isoformat(), signer)
+            reconcile(db, receipt)
+            folder = write_report(build_report(db, now.date().isoformat()), self.root/"reports")
+            for name in ("gemini", "consolidated"):
+                data = json.loads((folder/(name+".json")).read_text(encoding="utf8"))
+                self.assertEqual(data.get("totals", data)["submitted"], 1)
+                self.assertNotIn("fixture-ref", str(data))
