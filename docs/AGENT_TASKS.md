@@ -13,7 +13,7 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 ## GPT 2 · Team lead
 
 - [ ] T01 READY — Assign the first tasks, identify independent reviewers and verify accounts and notification routes. Post owner, branch and acceptance checks.
-- [ ] T02 READY — Resolve whether worldwide fallback is allowed and confirm whether 12–15 is a target or a limit. Keep stricter location scope while pending.
+- [x] T02 RESOLVED - Pune and India-eligible fully remote first, then verified worldwide opportunities. Daily 12-15 is a target, subject to capacity.
 - [ ] T03 NEXT after Q02 — Verify required checks and the review path on a test PR. Record who can merge and how to escalate when agents share a GitHub identity.
 - [ ] T04 NEXT after F05, B04 and Q04 — Assemble pilot evidence and request the owner's decision for one permitted submission.
 

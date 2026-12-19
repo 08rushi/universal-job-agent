@@ -2,7 +2,11 @@
 
 Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
 
-## Phase 1 integration baseline
+## Phase 2 delivery
+
+L03 now covers local evidence review, versioned decisions, re-screening, India-aware remote eligibility, verified worldwide fallback, employer minimum experience, duplicate prevention and reporting. See the [review workflow and validation](docs/DISCOVERY.md). Missing facts require evidence. The public sample produced no eligible jobs and the controlled workflow produced one reservation across two agents.
+
+## Phase 1 integration baseline (historical)
 
 | Track | Included | Acceptance still needed |
 |---|---|---|
@@ -16,7 +20,7 @@ Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for owne
 
 ## Release order
 
-1. **Phase 2 / L03**. Persist reviewer-approved vacancy facts with evidence. Confirm India eligibility before ranking remote jobs. Resolve the three-year preference versus hard rejection and worldwide fallback. Demonstrate one eligible reservation across two agents and no reservation for an unknown salary.
+1. **Phase 2 / L03 completed**. Keep the evidence and reservation checks green as adapters change.
 2. **Phase 3 / C02 and C03**. Verify the complete candidate handoff, resume integrity, conditional questions and consent review. Document permitted actions for LinkedIn, Naukri, Indeed, Ashby, Workday, Workable and direct company sites. Keep unsupported routes manual.
 3. **Phase 4 / L05 and L06**. Demonstrate 08:00 IST scheduling and recovery on one Android device, independent provider operation, read-only mail and correct reporting. Require an authenticated coordinator and zero-cost proof before adding another host.
 4. **L07 release gate**. Review privacy, migration and rollback. Obtain explicit approval for one permitted real application. Link a genuine receipt to that job, show that retries stay blocked on uncertain results and verify the report before expanding.

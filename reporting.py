@@ -13,6 +13,8 @@ def record_summary(db,result):
     with closing(ApplicationQueue(db).ledger.connect()) as conn, conn:
         conn.execute("CREATE TABLE IF NOT EXISTS run_metrics (id INTEGER PRIMARY KEY, day TEXT, agent TEXT, payload TEXT)")
         metrics={k:result[k] for k in ("discovered","eligible","enqueued","errors","duplicates")}
+        metrics.update(review_count=len(result.get("review", [])), reviewed=result.get("reviewed", 0),
+                       rejected=result.get("rejected", 0))
         conn.execute("INSERT INTO run_metrics(day,agent,payload) VALUES(?,?,?)",(datetime.now(IST).date().isoformat(),result["agent"],json.dumps(metrics)))
 
 def build_report(db,day):
@@ -47,9 +49,11 @@ def build_report(db,day):
             if owner!=agent:
                 continue
             j=json.loads(payload)
-            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":None,"recruiter_email":None,"recruiter_phone":None,"current_state":state,"simulation_state":attempts.get(key),"handoff_state":handoffs.get((key,agent)),"reviewed_confirmation_hints":confirmations.get((key,agent),0),"live_attempt":live.get((key,agent)),"employer_verified":False})
+            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":j.get("application_url") or j["url"],"verified_facts":j.get("verified_facts",[]),"recruiter_email":None,"recruiter_phone":None,"current_state":state,"simulation_state":attempts.get(key),"handoff_state":handoffs.get((key,agent)),"reviewed_confirmation_hints":confirmations.get((key,agent),0),"live_attempt":live.get((key,agent)),"employer_verified":False})
         runs=[json.loads(p) for a,p in metrics if a==agent]
         agents[agent]={"reserved":len(jobs),"live_attempts":sum(j["live_attempt"] is not None for j in jobs),"live_unresolved":sum(j["live_attempt"] is not None and j["live_attempt"]["state"] in ("in_flight","outcome_unknown") for j in jobs),"candidate_reported":sum(j["handoff_state"]=="candidate_reported" for j in jobs),"reviewed_confirmation_jobs":sum(j["reviewed_confirmation_hints"]>0 for j in jobs),"submitted":0,"reservation_shortfall":max(0,CONFIG["daily_target_per_agent"]-len(jobs)),"submission_shortfall":CONFIG["daily_target_per_agent"],"run_count":len(runs),"discovered_observations":sum(r["discovered"] for r in runs) if runs else None,"eligible_observations":sum(r["eligible"] for r in runs) if runs else None,"duplicates_within_runs":sum(r["duplicates"] for r in runs) if runs else None,"errors":[e for r in runs for e in r["errors"]],"jobs":jobs}
+        for metric in ("review_count", "reviewed", "rejected"):
+            agents[agent][metric + "_observations"] = sum(r.get(metric, 0) for r in runs) if runs else None
     return {"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run-and-assisted-tracking","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":0,"submission_shortfall":len(agents)*CONFIG["daily_target_per_agent"]},"reviewed_email_hints":[{"decision":d,"category":c,"count":n} for d,c,n in reviewed],"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Gated live transport exists; no verified receipt integration. Candidate reports and HTTP acknowledgements are not verified submissions."]}
 
 def main():

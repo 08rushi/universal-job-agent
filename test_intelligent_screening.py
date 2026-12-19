@@ -53,7 +53,7 @@ class IntelligentScreeningTests(unittest.TestCase):
             self.assertEqual(len(result["review"]),3)
 
     def test_capacity_and_ranking(self):
-        jobs=[{**JOB,"url":f"https://example.com/{i:02}","location":"London" if i<5 else "Pune"} for i in range(22)]
+        jobs=[{**JOB,"url":f"https://example.com/{i:02}","location":"London" if i<5 else "Pune","location_eligible":True} for i in range(22)]
         with TemporaryDirectory() as tmp:
             db=Path(tmp)/"db.sqlite"
             result=run("gemini",PROFILE,[Source("fixture",jobs)],db,18,daily_capacity=18)

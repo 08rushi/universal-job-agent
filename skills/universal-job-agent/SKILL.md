@@ -6,8 +6,8 @@ description: Discover and reserve eligible jobs using the shared local job engin
 Use the central engine rather than independent application lists.
 Run from the repository root with Python 3.10+.
 Use only verified candidate skills and experience in private/profile.json.
-Use authorized JSON exports or public Greenhouse boards.
-Pune and fully remote first; worldwide fallback; full-time, minimum 55% skill match and INR 10 lakh annual minimum.
+Use authorized JSON exports or public Greenhouse and Lever boards. Follow docs/DISCOVERY.md for local vacancy review. Never auto-approve model suggestions.
+Pune and fully remote roles open to India first, followed by verified worldwide opportunities. Require full-time, minimum 55% skill match and INR 10 lakh annual minimum.
 Unknown salary or eligibility must not be invented.
 Run agent_cli.py with the assigned agent identity and approved sources.
 Report reservations separately from actual submissions. Current engine cannot submit.

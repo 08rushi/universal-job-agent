@@ -11,6 +11,9 @@ from reporting import record_summary
 from coordination import BudgetExhausted
 from ai_job_analysis import extract_public
 from live_skill import safe_error
+from vacancy_review import Reviews
+from job_analysis import analyze
+from screening import identity, screen
 
 def run(agent,profile,sources,db,limit=None,*,daily_capacity=None,ai_provider=None,analyzer=extract_public):
     if agent not in CONFIG["agents"]:
@@ -22,14 +25,17 @@ def run(agent,profile,sources,db,limit=None,*,daily_capacity=None,ai_provider=No
         raise ValueError("Invalid reservation capacity or limit")
     if ai_provider not in (None,"gemini","antigravity"):
         raise ValueError("Unsupported AI analysis provider")
-    result=discover(sources,profile)
+    result=discover(sources,profile,reviews=Reviews(db))
     reviews=[]
     exhausted=False
     for row in result["jobs"]:
         if row["state"]!="review":
             continue
         job=row["job"]
-        review={"url":job["url"],"reasons":row["reasons"],"skill_score":row["skill_score"]}
+        review={"snapshot":job["snapshot"],"company":job["company"],"title":job["title"],
+                "matched_skills":row["matched_skills"], "missing_skills":row["missing_skills"],
+                "application_url":job.get("application_url") or job["url"],
+                "hints":analyze(job.get("description")), "url":job["url"],"reasons":row["reasons"],"skill_score":row["skill_score"]}
         if ai_provider and not exhausted and job.get("description"):
             try:
                 analysis=analyzer(job["description"],ai_provider)
@@ -45,18 +51,25 @@ def run(agent,profile,sources,db,limit=None,*,daily_capacity=None,ai_provider=No
                 review["diagnostic"]=safe_error(exc)
         reviews.append(review)
     queue=ApplicationQueue(db)
-    added=sum(queue.enqueue(row["job"],profile) for row in result["jobs"] if row["eligible"])
+    eligible = [row for row in result["jobs"] if row["eligible"]]
+    added = sum(queue.enqueue(row["job"], profile, group_aliases=row["aliases"]) for row in eligible)
+    current = {identity(row["job"]): row["job"]["snapshot"] for row in eligible}
     reserved=[]
-    for _ in range(target):
-        item=queue.allocate(agent,profile,daily_capacity=capacity)
+    for _ in range(min(target, len(current))):
+        item=queue.allocate(agent,profile,daily_capacity=capacity,current=current)
         if item is None:
             break
-        reserved.append({"job_key":item["job_key"],"company":item["job"]["company"],"title":item["job"]["title"],"url":item["job"]["url"]})
+        verdict = screen(profile, item["job"])
+        reserved.append({"skill_score":verdict["skill_score"], "matched_skills":verdict["matched_skills"],
+                         "missing_skills":verdict["missing_skills"], "priority":verdict["priority"],
+                         "job_key":item["job_key"],"company":item["job"]["company"],"title":item["job"]["title"],"url":item["job"]["url"]})
     queue.ledger.record_run(agent,"dry-run")
     summary={"duplicates":result["duplicates"],"agent":agent,"discovered":len(result["jobs"]),
              "eligible":sum(r["eligible"] for r in result["jobs"]),"enqueued":added,
              "reserved":reserved,"reservation_shortfall":max(0,target-len(reserved)),
-             "daily_capacity":capacity,"review":reviews,"rejected":sum(r["state"]=="rejected" for r in result["jobs"]),
+             "daily_capacity":capacity,"review":reviews,
+             "reviewed":sum("verified_facts" in row["job"] for row in result["jobs"]),
+             "rejections":[{"url":r["job"]["url"],"reasons":r["reasons"],"missing_skills":r["missing_skills"]} for r in result["jobs"] if r["state"]=="rejected"],"rejected":sum(r["state"]=="rejected" for r in result["jobs"]),
              "submitted":0,"errors":result["errors"],"mode":"dry-run"}
     record_summary(db,summary)
     return summary
