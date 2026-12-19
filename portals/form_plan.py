@@ -23,6 +23,19 @@ def schema(page):
       choice:['radio','checkbox'].includes(e.type)?e.value:null
     }))""")
 
+def check_resume_format(resume, accept):
+    if not isinstance(accept, str):
+        raise ValueError("Invalid file type constraint")
+    if not accept.strip():
+        return
+    extension = Path(resume).suffix.lower()
+    mime = {".pdf":"application/pdf",
+            ".docx":"application/vnd.openxmlformats-officedocument.wordprocessingml.document"}[extension]
+    formats = {item.strip().lower() for item in accept.split(",")}
+    if not formats.intersection({extension, mime, "application/*", "*/*"}):
+        raise ValueError("Resume format not accepted by this field")
+
+
 def plan(fields,portal,answers,resume=None,*,reviewed_aliases=None):
     if portal=='company':
         allowed={'full_name','first_name','last_name','email','phone','location','current_company','linkedin','github','portfolio','resume','introduction'}
@@ -55,6 +68,8 @@ def plan(fields,portal,answers,resume=None,*,reviewed_aliases=None):
             value = None
         supported=not f.get('ariaHidden') and not f.get('readonly') and f.get('role')!='combobox' and ((f["type"] in TEXT_TYPES and key!="resume") or (f["type"]=="file" and key=="resume"))
         if key and supported and counts[identity(f)]==1 and f["visible"] and isinstance(value,str) and value.strip():
+            if key == "resume":
+                check_resume_format(value, f.get("accept", ""))
             actions.append({"index":f["index"],"name":f["name"],"id":f.get("id",""),"type":f["type"],"value":value})
         else:
             review.append({"index":f["index"],"name":f["name"],"label":f["label"],"group":f["group"],"required":f["required"],"options":f["options"],"choice":f["choice"]})

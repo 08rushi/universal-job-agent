@@ -76,10 +76,11 @@ def main():
     from playwright.sync_api import sync_playwright
     p=argparse.ArgumentParser()
     p.add_argument("url")
-    p.add_argument("--channel",default="msedge")
+    import sys
+    p.add_argument("--channel",default="msedge" if sys.platform=="win32" else "chromium")
     a=p.parse_args()
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(channel=a.channel,headless=True)
+        browser=pw.chromium.launch(channel=None if a.channel=="chromium" else a.channel,headless=True)
         try:
             print(json.dumps(inspect_isolated(browser,a.url),indent=2))
         finally:

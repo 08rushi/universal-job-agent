@@ -1,5 +1,9 @@
 # Project status
 
+## Phase 3 application preparation - 19 December 2026
+
+The [application guide](docs/APPLICATIONS.md) describes the candidate-operated workflow and current portal boundaries. Both public form fingerprints were stable across repeated read-only visits. Synthetic tests cover the CLI, browser preparation, consent, file integrity and single-use handoff. No private answers were sent to employers. No real submission or employer confirmation was attempted.
+
 ## Phase 2 discovery and screening - 19 December 2026
 
 The [review guide](docs/DISCOVERY.md) covers the new evidence store, authorized inputs, location policy and upgrade procedure. The local full suite passed 136 tests including 19 Phase 2 tests. Public previews processed 497 listings with zero reservations. Controlled CLI and concurrent runs each proved single reservation and no submission. No production application or live AI execution was part of this validation.

@@ -15,6 +15,10 @@ The target is 12-15 applications per agent per day, subject to eligibility. Defa
 
 See [discovery and vacancy review](docs/DISCOVERY.md) for a reproducible CLI example, evidence rules, deduplication, reporting and database upgrade notes.
 
+## Application preparation
+
+Follow the [candidate workflow and portal matrix](docs/APPLICATIONS.md) for read-only inspection, reviewed questions, attachment limits, local previews, explicit handoff, interruption recovery and candidate reports. Greenhouse and Lever support preparation. Direct company sites require reviewed hosts. Unsupported portals stay manual. No candidate data is entered into a hosted form by this workflow.
+
 ## Verification
 
 Install browser fixtures with `python -m pip install -r requirements-browser.txt`. Windows defaults to installed Edge. On Linux use `python -m playwright install --with-deps chromium`. Set JOB_AGENT_TEST_BROWSER to chromium to select Playwright Chromium on Windows. Run `python -m unittest discover -v`. Without Playwright, browser fixtures skip. CI requires a full run with no skips.

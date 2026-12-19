@@ -1,8 +1,7 @@
 """Read-only portal routing and public Greenhouse question discovery."""
-import json
 import re
 from urllib.parse import urlsplit
-from urllib.request import urlopen, Request
+from portals.lever import _read_json
 
 HOSTS={"ashby":("ashbyhq.com",), "workday":("myworkdayjobs.com","myworkdaysite.com","workday.com"),
        "workable":("workable.com",), "linkedin":("linkedin.com",),"naukri":("naukri.com",),"indeed":("indeed.com","indeed.co.in"),"greenhouse":("boards.greenhouse.io","job-boards.greenhouse.io"),"lever":("jobs.lever.co","jobs.eu.lever.co")}
@@ -36,12 +35,7 @@ def greenhouse_endpoint(url):
 def discover_questions(url,fetch=None):
     endpoint=greenhouse_endpoint(url)
     if fetch is None:
-        def fetch(endpoint):
-            with urlopen(Request(endpoint,headers={"User-Agent":"UniversalJobAgent/0.1"}),timeout=15) as response:
-                data=response.read(2_000_001)
-            if len(data)>2_000_000:
-                raise ValueError("Response too large")
-            return json.loads(data)
+        fetch = lambda target: _read_json(target, 2_000_000)
     data=fetch(endpoint)
     groups=[]
     for section in ("questions","location_questions","compliance","demographic_questions"):

@@ -51,17 +51,12 @@ def combine(fields, standard, selections, reviewed_schema, *, manual_indices=(),
     chosen = {a["name"] for a in custom if a["type"] == "radio" and a["value"]}
     missing, optional = [], []
     radios = set()
-    checked_groups = {(f["name"], f.get("group","")) for f in fields
-                      if f["type"] == "checkbox" and values.get(f["index"]) is True and f["name"]}
     for f in fields:
         kind = f["type"]
         if f["disabled"] or kind in ("hidden", "submit", "reset", "button"):
             continue
         index = f["index"]
         if index in deferred or index in completed:
-            continue
-        if (kind == "checkbox" and f.get("ariaRequired") and not f.get("nativeRequired")
-                and (f["name"],f.get("group","")) in checked_groups):
             continue
         if kind == "radio" and f["name"] in chosen:
             continue

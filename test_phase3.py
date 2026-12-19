@@ -51,6 +51,24 @@ class ApplicationTests(unittest.TestCase):
         return self.service.begin(self.key,"gemini",result["preparation_token"],
                                   reviewed=True,review_digest=result["review_digest"])
 
+    def test_no_inferred_policy_or_schema_can_authorize(self):
+        args = (self.key, "gemini", PROFILE, self.answers, self.resume, self.fields[:2])
+        preview = self.service.prepare(*args)
+        self.assertNotIn("preparation_token", preview)
+        self.assertNotIn("preparation_token", self.service.prepare(*args, attachment_policy=self.policy))
+        self.assertNotIn("preparation_token", self.service.prepare(*args, reviewed_schema=fingerprint(self.fields[:2])))
+
+    def test_accept_and_consent_scope(self):
+        self.fields[1]["accept"] = ".docx"
+        with self.assertRaises(ValueError):
+            self.prepare({3:True,4:True})
+        self.fields[1]["accept"] = "application/pdf, .docx"
+        self.fields[4].update(ariaRequired=True, nativeRequired=False)
+        self.fields.append(field(6,"consent","checkbox",label="marketing",required=False))
+        result = self.prepare({3:True,4:False,6:True})
+        self.assertNotIn("preparation_token", result)
+        self.assertEqual(result["missing_required"][0]["index"], 4)
+
     def test_missing_required_no_token(self):
         for selections in ({}, {2:True}, {3:True,4:False}):
             r = self.prepare(selections)
@@ -130,6 +148,13 @@ class ApplicationTests(unittest.TestCase):
         doc = dict(fields=self.fields, http_status=200, url=URL, submitted=False, challenge=True)
         with self.assertRaises(ValueError):
             inspection_fields(doc, URL)
+
+    def test_invalid_hosted_paths_are_manual(self):
+        from portal_check import inspect
+        for url in ("https://jobs.lever.co/board", "https://job-boards.greenhouse.io/example",
+                    "https://fake.jobs.lever.co/board/123"):
+            self.assertEqual(inspect(url)["status"], "manual_application")
+            self.assertFalse(inspect(url)["live_submission"])
 
     def test_manual_routes(self):
         from portal_check import inspect

@@ -1,4 +1,6 @@
 import unittest
+from hashlib import sha256
+from portals.browser_validation import fingerprint
 from tempfile import TemporaryDirectory
 from pathlib import Path
 from application_queue import ApplicationQueue
@@ -22,6 +24,8 @@ class AssistedTests(unittest.TestCase):
         self.answers={"email":"fixture@example.invalid"}
         self.resume=self.db.parent/"valid.pdf"
         self.resume.write_bytes(b"%PDF-fixture")
+        self.policy = dict(private_root=self.db.parent, allowed_formats=[".pdf"], max_bytes=5000,
+                           expected_sha256=sha256(self.resume.read_bytes()).hexdigest())
     def test_inspection_envelope_matches_reserved_job(self):
         from assisted_cli import inspection_fields
         url = self.job["url"]
@@ -41,7 +45,8 @@ class AssistedTests(unittest.TestCase):
     def test_handoff_and_attestation(self):
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"chatgpt")
-        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields,
+                                attachment_policy=self.policy, reviewed_schema=fingerprint(self.fields))
         token=prepared["preparation_token"]
         self.a.begin(self.key,"gemini",token,reviewed=True,review_digest=prepared["review_digest"])
         with self.assertRaises(ValueError):
@@ -62,7 +67,8 @@ class AssistedTests(unittest.TestCase):
         self.assertFalse(result["submitted"])
 
     def test_interrupted_recovery(self):
-        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields,
+                                attachment_policy=self.policy, reviewed_schema=fingerprint(self.fields))
         token=prepared["preparation_token"]
         self.a.begin(self.key,"gemini",token,reviewed=True,review_digest=prepared["review_digest"])
         result=self.a.mark_interrupted(self.key,"gemini","network_error")
@@ -78,13 +84,16 @@ class AssistedTests(unittest.TestCase):
         self.assertEqual(report["agents"]["gemini"]["candidate_reported"],1)
 
     def test_changed_resume_and_answers(self):
-        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields)
+        prepared=self.a.prepare(self.key,"gemini",self.profile,self.answers,self.resume,self.fields,
+                                attachment_policy=self.policy, reviewed_schema=fingerprint(self.fields))
         actions=prepared["plan"]["actions"]
         self.resume.write_bytes(b"%PDF-changed")
         changed=self.a.review_digest(self.fields,actions,self.resume)
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"gemini",prepared["preparation_token"],reviewed=True,review_digest=changed)
         self.resume.write_bytes(b"%PDF-fixture")
+        self.policy = dict(private_root=self.db.parent, allowed_formats=[".pdf"], max_bytes=5000,
+                           expected_sha256=sha256(self.resume.read_bytes()).hexdigest())
         altered=[dict(actions[0],value="other@example.invalid")]
         with self.assertRaises(ValueError):
             self.a.begin(self.key,"gemini",prepared["preparation_token"],reviewed=True,review_digest=self.a.review_digest(self.fields,altered,self.resume))

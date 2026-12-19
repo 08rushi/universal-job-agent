@@ -51,6 +51,8 @@ class Assisted:
         if (selections is not None or manual_indices) and not reviewed_schema:
             raise ValueError("Current schema digest required")
         path = Path(resume).resolve(strict=True)
+        if attachment_policy is None or reviewed_schema is None:
+            issue_token = False
         if attachment_policy is None:
             # Compatibility for an in-process, standard-only preview.
             if selections is not None or manual_indices or not path.is_file() or path.stat().st_size > 20_000_000:
@@ -78,7 +80,7 @@ class Assisted:
                 raise ValueError("Vacancy changed. Review the reservation again.")
             ensure_no_attempt(db, key)
             if not issue_token:
-                return preview
+                return {**preview, "preview_only":True}
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?", (key,))
             db.execute("DELETE FROM assisted_review_bindings WHERE job_key=?", (key,))
             if not result["ready"]:
