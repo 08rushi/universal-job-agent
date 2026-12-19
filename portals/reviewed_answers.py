@@ -1,20 +1,22 @@
-﻿"""Compile explicitly reviewed answers into local fixture actions."""
+"""Compile explicitly reviewed answers into local fixture actions."""
 from portals.browser_validation import fingerprint
 
 def compile_reviewed(fields, selections, *, reviewed_schema):
     if fingerprint(fields)!=reviewed_schema:
         raise ValueError("Form changed")
+    if not isinstance(selections, dict) or any(type(i) is not int for i in selections):
+        raise ValueError("Explicit control indices required")
     by_index={f["index"]:f for f in fields}
     if len(by_index)!=len(fields):
         raise ValueError("Duplicate control index")
     actions=[]
     for index,value in selections.items():
         f=by_index.get(index)
-        if not f or not f["visible"] or f["disabled"]:
+        if not f or f.get("ariaHidden") or not f["visible"] or f["disabled"] or f.get("readonly") or f.get("role")=="combobox":
             raise ValueError("Unavailable control")
         kind=f["type"]
         if kind=="select-one":
-            if not isinstance(value,str) or not any(o["value"]==value and not o["disabled"] for o in f["options"]):
+            if not isinstance(value,str) or not value.strip() or sum(o["value"]==value and not o["disabled"] for o in f["options"]) != 1:
                 raise ValueError("Invalid option")
         elif kind in ("radio","checkbox"):
             if type(value) is not bool:

@@ -1,6 +1,6 @@
 """Fail-closed candidate-side capability registry."""
 from portals.adapters import route, greenhouse_endpoint, HOSTS
-from urllib.parse import urlsplit
+from urllib.parse import urlsplit, urlunsplit
 import re
 from portals.company import validate_handoff
 
@@ -26,3 +26,15 @@ def permission(url, *, career_url=None, reviewed_host=None):
     return {"portal":portal,"mode":"assisted" if assisted else "manual_required",
             "automatic":False,"remote_write":False,
             "reason":"Candidate-operated form only; automated submission permission unverified"}
+
+
+def application_url(url):
+    """Use the reviewed posting URL, adding Lever's application path once."""
+    policy = permission(url)
+    if policy["portal"] != "lever" or policy["mode"] != "assisted":
+        return url
+    parts = urlsplit(url)
+    path = parts.path.rstrip("/")
+    if not path.endswith("/apply"):
+        path += "/apply"
+    return urlunsplit((parts.scheme, parts.netloc, path, parts.query, ""))

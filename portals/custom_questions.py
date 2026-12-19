@@ -1,4 +1,4 @@
-﻿"""Conservative suggestions for exact, reviewed application questions."""
+"""Conservative suggestions for exact, reviewed application questions."""
 import re
 
 def normalize(label):
@@ -27,12 +27,12 @@ def suggest(label, answers, *, overseas=None):
 def grouped_questions(fields):
     groups={}
     for f in fields:
-        if f.get("disabled") or not f.get("visible"):
+        if f.get("disabled") or not f.get("visible") or f.get("ariaHidden"):
             continue
         name=f.get("name")
         kind=f.get("type")
         key=("choice",name,f.get("group",""),kind) if name and kind in ("radio","checkbox") else ("field",f["index"])
-        g=groups.setdefault(key,{"indices":[],"labels":[],"required":False,"options":[]})
+        g=groups.setdefault(key,{"group":f.get("group",""),"indices":[],"labels":[],"required":False,"options":[]})
         g["indices"].append(f["index"])
         if f.get("label") and f["label"] not in g["labels"]:
             g["labels"].append(f["label"])

@@ -21,8 +21,11 @@ def inspect_company(browser,career_url,application_url,reviewed_host):
         context.route("**/*",guard)
         page=context.new_page()
         response=page.goto(application_url,wait_until="domcontentloaded",timeout=30000)
-        if response is None or response.status!=200 or _host(page.url)!=reviewed_host:
+        if response is None or response.status!=200 or page.url != application_url or _host(page.url)!=reviewed_host:
             raise ValueError("Application page unavailable or redirected")
+        from portals.browser import challenge_visible
+        if challenge_visible(page):
+            raise ValueError("Manual challenge or sign-in required")
         fields=schema(page)
         if len(fields)>300:
             raise ValueError("Form exceeds inspection limit")

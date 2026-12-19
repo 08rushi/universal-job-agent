@@ -26,11 +26,11 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 
 ## Antigravity · Frontend and full-stack developer
 
-- [ ] F01 READY — Extend local ATS form fixtures for required fields, optional controls, file selection and consent handoffs.
-- [ ] F02 NEXT after F01 and B01 — Show why each application needs review and surface the quoted evidence, direct application URL and missing fields.
-- [ ] F03 READY — Document the permitted discovery and handoff paths for LinkedIn, Naukri, Indeed and hosted ATS platforms. Record unsupported operations.
+- [x] F01 IMPLEMENTED - Local browser fixtures cover reviewed controls, attachments and consent.
+- [x] F02 IMPLEMENTED - Discovery evidence, field indices, required questions and application links are in the local review workflow.
+- [x] F03 IMPLEMENTED - See the [portal matrix](APPLICATIONS.md).
 - [ ] F04 NEXT after Q02 — Wire an Android read-only runner to existing CLIs and preserve a durable run status. Exercise reboot and missed-run behavior on the device.
-- [ ] F05 NEXT after F02 and F03 — Prepare one pilot handoff with truthful candidate inputs and a receipt verification checklist.
+- [ ] F05 PILOT PENDING - Synthetic handoff and receipt checklist verified. An approved real vacancy and candidate review are required for L07.
 - [ ] F06 NEXT after F04 — Verify approved read-only Gmail OAuth and wire unambiguous tracking into the daily report.
 
 ## Gemini · QA and tester

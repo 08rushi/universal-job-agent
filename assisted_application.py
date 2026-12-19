@@ -9,7 +9,11 @@ from execution import Execution
 from attempt_guard import ensure_no_attempt
 from screening import screen
 from portals.permissions import permission
-from portals.form_plan import plan
+from portals.preparation import build_plan
+from portals.browser_validation import fingerprint
+from portals.permissions import application_url
+from application_queue import ApplicationQueue
+from resume_attachment import prepare_attachment
 
 class Assisted:
     def __init__(self,path):
@@ -21,45 +25,73 @@ class Assisted:
                 evidence_hash TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP)""")
             db.execute("CREATE TABLE IF NOT EXISTS assisted_preparations(job_key TEXT PRIMARY KEY REFERENCES jobs(job_key), agent TEXT NOT NULL, token_hash TEXT NOT NULL, payload_hash TEXT NOT NULL, expires INTEGER NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS assisted_review_bindings(job_key TEXT PRIMARY KEY REFERENCES jobs(job_key), digest TEXT NOT NULL)")
+            db.execute("""CREATE TABLE IF NOT EXISTS assisted_resume_bindings(
+                job_key TEXT PRIMARY KEY REFERENCES assisted_preparations(job_key) ON DELETE CASCADE,
+                path TEXT NOT NULL, digest TEXT NOT NULL)""")
+
     @staticmethod
-    def review_digest(fields,actions,resume):
+    def review_digest(fields,actions,resume,manual_steps=()):
         with Path(resume).open("rb") as stream:
             content=stream.read(20_000_001)
         if not content or len(content)>20_000_000:
             raise ValueError("Invalid resume size")
-        return sha256(json.dumps({"fields":fields,"actions":actions,"resume":sha256(content).hexdigest()},sort_keys=True,separators=(",",":")).encode()).hexdigest()
-    def prepare(self,key,agent,profile,answers,resume,fields):
+        return sha256(json.dumps({"fields":fields,"actions":actions,"manual_steps":manual_steps,"resume":sha256(content).hexdigest()},sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    def prepare(self, key, agent, profile, answers, resume, fields, *, attachment_policy=None,
+                reviewed_schema=None, selections=None, manual_indices=(), issue_token=True):
         with closing(self.ledger.connect()) as db:
-            row=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
-        if not row or row[2]!=agent or row[1] not in ("reserved","prepared"):
+            row = db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?", (key,)).fetchone()
+        if not row or row[2] != agent or row[1] not in ("reserved","prepared"):
             raise ValueError("Owned reservation required")
-        job=json.loads(row[0])
-        if not screen(profile,job)["eligible"]:
+        job = json.loads(row[0])
+        if not screen(profile, job)["eligible"]:
             raise ValueError("Job not eligible")
-        policy=permission(job["url"])
-        if policy["mode"]!="assisted":
+        policy = permission(job["url"])
+        if policy["mode"] != "assisted":
             raise ValueError("Manual-only portal")
-        path=Path(resume)
-        if not path.is_file() or path.suffix.lower() not in (".pdf",".docx") or not 0<path.stat().st_size<=20_000_000:
-            raise ValueError("Invalid resume")
-        with path.open("rb") as stream:
-            header=stream.read(5)
-        if (path.suffix.lower()==".pdf" and header!=b"%PDF-") or (path.suffix.lower()==".docx" and not header.startswith(b"PK")):
-            raise ValueError("Resume format mismatch")
-        result=plan(fields,policy["portal"],answers,path)
-        if not fields or not result["actions"]:
-            raise ValueError("Nonempty inspected form and mapped answers required")
-        digest=self.review_digest(fields,result["actions"],path)
-        token=secrets.token_urlsafe(32)
-        with closing(self.ledger.connect()) as db,db:
+        if (selections is not None or manual_indices) and not reviewed_schema:
+            raise ValueError("Current schema digest required")
+        path = Path(resume).resolve(strict=True)
+        if attachment_policy is None or reviewed_schema is None:
+            issue_token = False
+        if attachment_policy is None:
+            # Compatibility for an in-process, standard-only preview.
+            if selections is not None or manual_indices or not path.is_file() or path.stat().st_size > 20_000_000:
+                raise ValueError("Explicit attachment policy required")
+            attachment_policy = dict(private_root=path.parent, allowed_formats=[".pdf",".docx"],
+                                     expected_sha256=sha256(path.read_bytes()).hexdigest(), max_bytes=20_000_000)
+        attachment = prepare_attachment(path, **attachment_policy)
+        schema_digest = fingerprint(fields)
+        result = build_plan(fields, policy["portal"], answers, path,
+                            reviewed_schema=schema_digest if reviewed_schema is None else reviewed_schema,
+                            selections={} if selections is None else selections, manual_indices=manual_indices)
+        digest = self.review_digest(fields, result["actions"], path, result["manual_steps"])
+        preview = {"job_key":key, "agent":agent, "url":job["url"], "company":job["company"],
+                   "title":job["title"], "application_url":application_url(job["url"]),
+                   "plan":result, "mode":"assisted", "submitted":False, "remote_filled":False,
+                   "schema_digest":schema_digest, "resume_digest":attachment["sha256"],
+                   "missing_required":result["missing_required"], "review_digest":digest,
+                   "manual_steps":result["manual_steps"],
+                   "state":("manual_steps_required" if result["manual_steps"] else "ready_for_review")
+                           if result["ready"] else "review_required"}
+        with closing(self.ledger.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            current=db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?",(key,)).fetchone()
-            if current!=row:
-                raise ValueError("Reservation changed")
-            db.execute("INSERT OR REPLACE INTO assisted_preparations VALUES(?,?,?,?,?)",(key,agent,sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest(),int(time.time())+600))
-            db.execute("INSERT OR REPLACE INTO assisted_review_bindings VALUES(?,?)",(key,digest))
-        return {"review_digest":digest,"preparation_token":token,"job_key":key,"agent":agent,"url":job["url"],"company":job["company"],
-                "title":job["title"],"plan":result,"mode":"assisted","submitted":False}
+            current = db.execute("SELECT payload,state,agent FROM application_queue WHERE job_key=?", (key,)).fetchone()
+            if current != row or not ApplicationQueue.current_review(db, job):
+                raise ValueError("Vacancy changed. Review the reservation again.")
+            ensure_no_attempt(db, key)
+            if not issue_token:
+                return {**preview, "preview_only":True}
+            db.execute("DELETE FROM assisted_preparations WHERE job_key=?", (key,))
+            db.execute("DELETE FROM assisted_review_bindings WHERE job_key=?", (key,))
+            if not result["ready"]:
+                return preview
+            token = secrets.token_urlsafe(32)
+            db.execute("INSERT INTO assisted_preparations VALUES(?,?,?,?,?)",
+                       (key,agent,sha256(token.encode()).hexdigest(),sha256(row[0].encode()).hexdigest(),int(time.time())+600))
+            db.execute("INSERT INTO assisted_review_bindings VALUES(?,?)", (key,digest))
+            db.execute("INSERT INTO assisted_resume_bindings VALUES(?,?,?)", (key,str(path),attachment["sha256"]))
+            return {**preview, "preparation_token":token}
+
     def begin(self,key,agent,token=None,*,reviewed=False,review_digest=None):
         """Reserve a candidate-operated handoff before opening the application."""
         with closing(self.ledger.connect()) as db,db:
@@ -75,6 +107,15 @@ class Assisted:
             binding=db.execute("SELECT digest FROM assisted_review_bindings WHERE job_key=?",(key,)).fetchone()
             if not binding or review_digest!=binding[0]:
                 raise ValueError("Reviewed preparation digest required")
+            resume = db.execute("SELECT path,digest FROM assisted_resume_bindings WHERE job_key=?", (key,)).fetchone()
+            if not resume or not ApplicationQueue.current_review(db, json.loads(row[0])):
+                raise ValueError("Preparation is outdated")
+            path = Path(resume[0])
+            if not path.is_file() or path.resolve() != path:
+                raise ValueError("Resume unavailable")
+            with path.open("rb") as stream:
+                if sha256(stream.read(20_000_001)).hexdigest() != resume[1]:
+                    raise ValueError("Resume changed after review")
             if permission(json.loads(row[0])["url"])["mode"]!="assisted":
                 raise ValueError("Manual-only portal")
             ensure_no_attempt(db,key)
@@ -96,6 +137,8 @@ class Assisted:
             if not row or row[2]!=agent or row[1] not in ("reserved","prepared"):
                 raise ValueError("Owned pending reservation required")
             job=json.loads(row[0])
+            if not ApplicationQueue.current_review(db, job):
+                raise ValueError("Vacancy changed")
             policy=permission(job["url"],career_url=career_url,reviewed_host=reviewed_host)
             if policy["portal"]!="company" or not policy.get("inspection_allowed") or not screen(profile,job)["eligible"]:
                 raise ValueError("Reviewed eligible company application required")
