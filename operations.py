@@ -16,16 +16,42 @@ from reporting import IST, build_report, write_report
 from scheduler import ROOT, Scheduler, configuration
 
 
+def cron_credentials(private, settings):
+    mode = settings.get("gemini_credentials", "environment")
+    if mode == "environment":
+        return {}
+    if mode != "private_file" or settings.get("ai_providers", {}).get("gemini") != "gemini":
+        raise ValueError("Unexpected credential mode")
+    path = private / "gemini.json"
+    if (private.is_symlink() or path.is_symlink() or not path.is_file()
+            or (os.name == "posix" and (private.stat().st_mode | path.stat().st_mode) & 0o077)):
+        raise ValueError("Expected private local credentials")
+    with path.open("rb") as stream:
+        raw = stream.read(8193)
+    if len(raw) > 8192:
+        raise ValueError("Oversized provider configuration")
+    data = json.loads(raw)
+    required = {"GEMINI_API_KEY", "JOB_AGENT_GEMINI_MODEL", "JOB_AGENT_GEMINI_FREE_TIER"}
+    if (not isinstance(data, dict) or set(data) != required
+            or not all(isinstance(v, str) for v in data.values())
+            or not re.fullmatch(r"[!-~]+", data["GEMINI_API_KEY"])
+            or not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", data["JOB_AGENT_GEMINI_MODEL"])
+            or data["JOB_AGENT_GEMINI_FREE_TIER"] != "confirmed"):
+        raise ValueError("Invalid free-tier provider configuration")
+    return data
+
+
 def check(root):
     settings, _ = configuration(root)
     private = root / "private"
     checks = {"storage": os.access(private, os.W_OK) and
               (os.name != "posix" or not private.stat().st_mode & 0o077)}
     providers = settings.get("ai_providers", {})
+    credentials = cron_credentials(private, settings) or os.environ
     if "gemini" in providers:
-        checks["gemini"] = bool(os.getenv("GEMINI_API_KEY") and
-                                re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", os.getenv("JOB_AGENT_GEMINI_MODEL", ""))
-                                and os.getenv("JOB_AGENT_GEMINI_FREE_TIER") == "confirmed")
+        checks["gemini"] = bool(credentials.get("GEMINI_API_KEY") and
+                                re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", credentials.get("JOB_AGENT_GEMINI_MODEL", ""))
+                                and credentials.get("JOB_AGENT_GEMINI_FREE_TIER") == "confirmed")
     if "antigravity" in providers:
         checks["antigravity"] = bool(os.getenv("LOCALAPPDATA") and
             (Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe").is_file())
@@ -79,7 +105,16 @@ def daily(root, now, settings, worker, resume_mail):
         if mail not in ("failed", "truncated") or not settings.get("gmail"):
             raise ValueError("No incomplete Gmail sync")
     else:
-        scheduler.tick(worker, now)
+        from ai_gateway import scheduled_credentials
+        def scheduled_worker(agent):
+            if agent != "gemini":
+                return worker(agent)
+            token = scheduled_credentials.set(cron_credentials(private, settings) or None)
+            try:
+                return worker(agent)
+            finally:
+                scheduled_credentials.reset(token)
+        scheduler.tick(scheduled_worker, now)
     with closing(scheduler.connect()) as db, db:
         runs = dict(db.execute("SELECT agent,state FROM scheduled_runs WHERE day=?", (day,)))
         states = {a: runs.get(a, "blocked") for a in CONFIG["agents"]}

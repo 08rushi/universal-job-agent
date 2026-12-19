@@ -2,6 +2,7 @@
 import argparse
 import json
 import sqlite3
+from threading import Lock
 from contextlib import closing
 from datetime import datetime,time
 from pathlib import Path
@@ -69,6 +70,31 @@ class Scheduler:
             if db.execute("UPDATE scheduled_runs SET state='interrupted',finished=? WHERE day=? AND agent=? AND state='running'",(datetime.now(IST).isoformat(),day,agent)).rowcount!=1:
                 raise ValueError("No running record")
 
+class DailyFeed:
+    """Share one immutable public feed result across the scheduled worker pass."""
+    def __init__(self, source):
+        self.name = source.name
+        self.source = source
+        self.lock = Lock()
+        self.day = None
+
+    def fetch(self):
+        with self.lock:
+            day = datetime.now(IST).date()
+            if day != self.day:
+                try:
+                    self.rows = self.source.fetch()
+                except Exception:
+                    self.rows = None
+                    self.day = day
+                    raise
+                self.day = day
+            if self.rows is None:
+                raise RuntimeError("Public feed failed earlier in this cycle")
+            # Normalization creates a new job dict for each worker.
+            return self.rows
+
+
 def configuration(root=ROOT):
     if CONFIG["live_submission"] is not False:
         raise ValueError("Live submission unsupported")
@@ -88,9 +114,9 @@ def configuration(root=ROOT):
                 raise ValueError("Expected private export")
             sources.append(JsonSource(path))
         elif kind=="greenhouse":
-            sources.append(GreenhouseSource(item["board"],item["company"]))
+            sources.append(DailyFeed(GreenhouseSource(item["board"],item["company"])))
         elif kind=="lever":
-            sources.append(LeverSource(item["board"],item["company"],region=item.get("region","us")))
+            sources.append(DailyFeed(LeverSource(item["board"],item["company"],region=item.get("region","us"))))
         else:
             raise ValueError("Unsupported source")
     if not sources:

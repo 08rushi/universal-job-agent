@@ -1,5 +1,9 @@
 # Project status
 
+## Phase 8 - 19 December 2026
+
+Live public reads returned 225 distinct GitLab openings and 272 Zoox openings. Three duplicate records were grouped. The isolated dry run used a synthetic profile with React, JavaScript and three years of experience. All three workers processed the same 497 distinct openings, with zero eligible jobs, reservations or submissions. A second tick reused the published report. These results do not establish a real candidate match. No private workflow ran on GitHub.
+
 ## Release readiness - 19 December 2026
 
 The [release runbook](docs/RELEASE.md) documents the controlled pilot, signed reviewer evidence, private recovery drill and consistency audit. Synthetic fixtures cover a single receipt across concurrent reconciliations, day boundaries, failed publication and transport interruption. No real candidate submission, reviewer verification, secondary deployment or employer-issued receipt has been demonstrated.

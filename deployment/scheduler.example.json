@@ -1,6 +1,7 @@
 {
   "enabled": false,
   "gmail": false,
+  "gemini_credentials": "environment",
   "host_role": "primary",
   "sources": [],
   "ai_providers": {}

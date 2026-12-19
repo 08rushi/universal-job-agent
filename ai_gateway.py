@@ -1,10 +1,14 @@
 """Real Gemini transport; fail closed until free-tier configuration is confirmed."""
 import argparse
+from contextvars import ContextVar
+
 import json
 import os
 import re
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 from urllib.error import HTTPError
+
+scheduled_credentials = ContextVar('scheduled_credentials', default=None)
 
 class NoRedirects(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
@@ -17,10 +21,13 @@ def gemini(prompt, transport=None, schema=None):
         from coordination import require_attempt
         require_attempt("gemini")
         transport=build_opener(NoRedirects()).open
-    if os.environ.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
+    credentials = scheduled_credentials.get()
+    if credentials is None:
+        credentials = os.environ
+    if credentials.get("JOB_AGENT_GEMINI_FREE_TIER") != "confirmed":
         raise RuntimeError("Confirm a free-tier-only project before enabling Gemini")
-    key = os.environ.get("GEMINI_API_KEY")
-    model = os.environ.get("JOB_AGENT_GEMINI_MODEL", "")
+    key = credentials.get("GEMINI_API_KEY")
+    model = credentials.get("JOB_AGENT_GEMINI_MODEL", "")
     if not key or not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", model):
         raise RuntimeError("Gemini key and verified free-tier model required")
     body = {"contents":[{"parts":[{"text":prompt}]}],
