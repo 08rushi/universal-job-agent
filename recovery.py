@@ -100,10 +100,22 @@ def restore(source, destination):
         with closing(readonly(source / name)) as src, closing(sqlite3.connect(destination / name)) as dst:
             src.backup(dst)
             validate(dst, name)
-    return audit(destination)
+    from reporting import build_report, write_report
+    reports = destination / "reports"
+    ledger = destination / FILES[0]
+    with closing(readonly(ledger)) as db:
+        if db.execute("SELECT 1 FROM sqlite_master WHERE name='pilot_receipts'").fetchone():
+            allocated, stamp = db.execute("""SELECT allocation_day,submitted_ist FROM pilot_receipts
+                JOIN application_queue USING(job_key,agent)""").fetchone()
+            for day in {allocated, stamp[:10]}:
+                write_report(build_report(ledger, day), reports)
+    result = audit(destination, reports=reports)
+    if result["pilot_receipt"] and not result["receipt_reports_consistent"]:
+        raise ValueError("Restored reports do not agree with the receipt")
+    return result
 
 
-def reports_match(private, db):
+def reports_match(reports, db):
     from engine import CONFIG
     rows = db.execute("""SELECT r.job_key,r.agent,r.submitted_ist,q.allocation_day,q.url
         FROM pilot_receipts r JOIN application_queue q USING(job_key,agent)""").fetchall()
@@ -113,7 +125,7 @@ def reports_match(private, db):
     try:
         for day in {allocated, submitted[:10]}:
             datetime.strptime(day, "%Y-%m-%d")
-            folder = private.parent / "reports" / day
+            folder = reports / day
             report = json.loads((folder/"consolidated.json").read_text(encoding="utf8"))
             n = int(day == submitted[:10])
             target = CONFIG["daily_target_per_agent"]
@@ -140,7 +152,7 @@ def reports_match(private, db):
     return True
 
 
-def audit(private):
+def audit(private, *, reports=None):
     """Return counts only. Local data cannot establish device or cloud acceptance."""
     result = {"receipt_reports_consistent": False, "ready_to_expand": False, "pilot_receipt": False, "provider_in_flight": 0,
               "device_acceptance": "external_evidence_required", "secondary_host": "disabled"}
@@ -165,7 +177,7 @@ def audit(private):
                 JOIN claims c USING(job_key,agent)
                 WHERE a.state='receipt_verified' AND q.state=a.state AND c.status=a.state""").fetchone())
             if result["pilot_receipt"]:
-                result["receipt_reports_consistent"] = reports_match(private, db)
+                result["receipt_reports_consistent"] = reports_match(reports or private.parent / "reports", db)
     if (private / FILES[1]).exists():
         with closing(readonly(private / FILES[1])) as db:
             validate(db, FILES[1])

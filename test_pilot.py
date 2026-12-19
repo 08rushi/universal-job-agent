@@ -84,7 +84,9 @@ class PilotTests(unittest.TestCase):
         reconcile(self.db, signed)
         root = self.db.parent
         snapshot(root, root/"backup", stopped=True)
-        self.assertTrue(restore(root/"backup", root/"drill")["pilot_receipt"])
+        restored = restore(root/"backup", root/"drill")
+        self.assertTrue(restored["pilot_receipt"])
+        self.assertTrue(restored["receipt_reports_consistent"])
         with closing(self.a.ledger.connect()) as db, db:
             db.execute("UPDATE pilot_receipts SET proof='{}'")
         with self.assertRaises(ValueError):

@@ -23,7 +23,7 @@ Status remains **awaiting a real candidate-approved trial**. Tests use synthetic
 
 Run `python recovery.py backup --writers-stopped` only after disabling cron and stopping every writer, including provider processes. Existing jobs.sqlite and optional provider_runs.sqlite are locked and backed up using SQLite into private/recovery-backup. Ensure the provider ledger is present if providers have run. The manifest detects accidental changes. It cannot authenticate an untrusted backup. Protect backups like the original databases. Keep separately encrypted copies of necessary profile files and credentials. No tokens, resumes or separate private files are copied by this command.
 
-Run `python recovery.py drill` to validate and stage into a new private/recovery-drill. It never activates a host. Existing destinations are refused. Securely archive prior runs before repeating. Check outstanding attempts, provider budget and schedule claims before any manual recovery. Never restore an older snapshot over newer activity. Keep both hosts stopped if history is uncertain. The original primary remains the sole authority.
+Run `python recovery.py drill` to validate and stage into a new private/recovery-drill. It rebuilds the receipt reports under recovery-drill/reports and checks them against the restored ledger. It never activates a host. Existing destinations are refused. Securely archive prior runs before repeating. Check outstanding attempts, provider budget and schedule claims before any manual recovery. Never restore an older snapshot over newer activity. Keep both hosts stopped if history is uncertain. The original primary remains the sole authority.
 
 ## Phase 7 follow-on / operational checks
 
