@@ -77,7 +77,7 @@ class AndroidDeploymentTests(unittest.TestCase):
 
     def test_ledger_loss_never_reinitializes(self):
         from android_deploy import ensure_ledger
-        from operations import require_primary_ledger
+        from scheduler import require_primary_ledger
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
             private = root/"private"
@@ -98,6 +98,26 @@ class AndroidDeploymentTests(unittest.TestCase):
             ensure_ledger(root, False)
             with self.assertRaises(ValueError):
                 ensure_ledger(root, True)
+
+    def test_history_and_manual_runs_cannot_recreate_missing_ledger(self):
+        import scheduler
+        import operations
+        import io
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private = root/"private"
+            private.mkdir(mode=0o700)
+            (private/"profile.json").write_text('{"skills":["react"]}')
+            (private/"jobs.json").write_text("[]")
+            (private/"scheduler.json").write_text(json.dumps(dict(enabled=True, host_role="primary",
+                sources=[dict(kind="json", path="private/jobs.json")])))
+            with patch("operations.ROOT", root), patch("sys.argv", ["operations.py"]), patch("sys.stdout", io.StringIO()), patch("os.umask"):
+                self.assertEqual(operations.main(), 1)
+            with patch("scheduler.DB", private/"jobs.sqlite"), patch("scheduler.Scheduler") as constructor, patch("sys.argv", ["scheduler.py", "--history"]), patch("sys.stderr", io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    scheduler.main()
+                constructor.assert_not_called()
+            self.assertFalse((private/"jobs.sqlite").exists())
 
     def test_non_termux_never_activates(self):
         with patch.dict("os.environ", {}, clear=True), patch("android_deploy.manage") as manage:

@@ -168,15 +168,34 @@ def configuration(root=ROOT):
 def configured_worker():
     return configuration()[1]
 
+def require_primary_ledger(private):
+    from recovery import readonly
+    if private.is_symlink():
+        raise ValueError("Linked private directory")
+    with closing(readonly(private/"jobs.sqlite")) as db:
+        if not db.execute("""SELECT 1 FROM sqlite_master WHERE type='table'
+                          AND name IN ('scheduled_runs','claims')""").fetchone():
+            raise ValueError("Missing ledger schema")
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--history",action="store_true")
     parser.add_argument("--acknowledge-stopped",nargs=2,metavar=("DAY","AGENT"))
     args=parser.parse_args()
-    scheduler=Scheduler()
-    if args.history:
-        result=scheduler.history()
-    elif args.acknowledge_stopped:
+    try:
+        require_primary_ledger(DB.parent)
+        if args.history:
+            from recovery import readonly
+            with closing(readonly(DB)) as db:
+                db.row_factory = sqlite3.Row
+                rows = db.execute("SELECT * FROM scheduled_runs ORDER BY day DESC,agent LIMIT 90")
+                print(json.dumps([dict(row) for row in rows]))
+            return
+    except (ValueError, OSError, sqlite3.Error):
+        parser.error("Missing or invalid primary ledger. Recover it or explicitly initialize a new host.")
+    scheduler=Scheduler(DB)
+    if args.acknowledge_stopped:
         scheduler.acknowledge_interrupted(*args.acknowledge_stopped)
         result={"state":"interrupted"}
     else:

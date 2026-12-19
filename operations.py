@@ -14,7 +14,7 @@ from engine import CONFIG
 from gmail_client import incremental, service
 from gmail_tracking import MailTracker
 from reporting import IST, build_report, write_report
-from scheduler import ROOT, Scheduler, configuration, cron_credentials
+from scheduler import ROOT, Scheduler, configuration, cron_credentials, require_primary_ledger
 
 
 def check(root):
@@ -123,16 +123,6 @@ def record_tick(private, result, now):
         Path(name).unlink(missing_ok=True)
 
 
-def require_primary_ledger(private):
-    from recovery import readonly
-    if private.is_symlink():
-        raise ValueError("Linked private directory")
-    with closing(readonly(private/"jobs.sqlite")) as db:
-        if not db.execute("""SELECT 1 FROM sqlite_master WHERE type='table'
-                          AND name IN ('scheduled_runs','claims')""").fetchone():
-            raise ValueError("Missing ledger schema")
-
-
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -142,7 +132,7 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
-        if args.cron:
+        if not args.check:
             require_primary_ledger(ROOT / "private")
         result = check(ROOT) if args.check else cycle(ROOT, resume_mail=args.resume_mail)
     except Exception as exc:
