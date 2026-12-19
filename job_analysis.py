@@ -9,11 +9,25 @@ from resume import SKILLS
 class TextParser(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.parts = []
+        self.parts=[]
+        self.hidden=0
+    def handle_starttag(self,tag,attrs):
+        if tag in {"script","style","template"}:
+            self.hidden+=1
+    def handle_endtag(self,tag):
+        if tag in {"script","style","template"} and self.hidden:
+            self.hidden-=1
+    def handle_data(self,data):
+        if not self.hidden:
+            self.parts.append(data)
 
-    def handle_data(self, data):
-        self.parts.append(data)
-
+def public_text(description):
+    if not isinstance(description,str) or len(description)>40000:
+        raise ValueError("Invalid or oversized description")
+    parser=TextParser()
+    parser.feed(description)
+    parser.close()
+    return " ".join(" ".join(parser.parts).split())
 
 SKILL_PATTERNS = tuple(re.compile(r"(?<!\w)" + re.escape(skill) + r"(?!\w)", re.I) for skill in SKILLS)
 EXPERIENCE_PATTERN = re.compile(r"\b(\d{1,2})\s*\+?\s*years?\s+(?:of\s+)?experience\b", re.I)
@@ -29,10 +43,7 @@ def evidence(pattern, text, get_value):
 
 
 def analyze(description):
-    parser = TextParser()
-    parser.feed(description or "")
-    parser.close()
-    text = " ".join(parser.parts)
+    text = public_text(description or "")
     hints = {
         "skills": sorted(
             (item for pattern in SKILL_PATTERNS

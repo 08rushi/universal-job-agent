@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime,date,time,timedelta,timezone
 from contextlib import closing
 from application_queue import ApplicationQueue
-from gmail_tracking import MailTracker
+from gmail_review import Review
 from engine import CONFIG
 
 IST=timezone(timedelta(hours=5,minutes=30))
@@ -20,24 +20,37 @@ def build_report(db,day):
     start=datetime.combine(day,time.min,IST)
     end=start+timedelta(days=1)
     queue=ApplicationQueue(db)
-    MailTracker(db)
+    Review(db)
     with closing(queue.ledger.connect()) as conn, conn:
         conn.execute("CREATE TABLE IF NOT EXISTS run_metrics (id INTEGER PRIMARY KEY, day TEXT, agent TEXT, payload TEXT)")
         conn.execute("BEGIN")
-        rows=conn.execute("SELECT agent,payload,state FROM application_queue WHERE allocation_day=? ORDER BY agent,job_key",(day.isoformat(),)).fetchall()
+        rows=conn.execute("SELECT agent,payload,state,job_key FROM application_queue WHERE allocation_day=? ORDER BY agent,job_key",(day.isoformat(),)).fetchall()
         metrics=conn.execute("SELECT agent,payload FROM run_metrics WHERE day=?",(day.isoformat(),)).fetchall()
         mail=conn.execute("SELECT category,job_key IS NOT NULL,count(*) FROM mail_events WHERE received_ms>=? AND received_ms<? GROUP BY category,job_key IS NOT NULL",(int(start.timestamp()*1000),int(end.timestamp()*1000))).fetchall()
+        reviewed=conn.execute("SELECT r.decision,m.category,count(*) FROM mail_reviews r JOIN mail_events m ON m.message_id=r.message_id WHERE m.received_ms>=? AND m.received_ms<? GROUP BY r.decision,m.category",(int(start.timestamp()*1000),int(end.timestamp()*1000))).fetchall()
+        handoffs={}
+        confirmations={}
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='assisted_attempts'").fetchone():
+            handoffs={(k,a):s for k,a,s in conn.execute("SELECT job_key,agent,state FROM assisted_attempts")}
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='confirmation_hints'").fetchone():
+            confirmations={(k,a):n for k,a,n in conn.execute("SELECT job_key,agent,count(*) FROM confirmation_hints GROUP BY job_key,agent")}
+        live={}
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='live_attempts'").fetchone():
+            live={(k,a):{'state':s,'http_status':h} for k,a,s,h in conn.execute('SELECT job_key,agent,state,http_status FROM live_attempts')}
+        attempts={}
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='simulated_attempts'").fetchone():
+            attempts=dict(conn.execute("SELECT job_key,state FROM simulated_attempts"))
     agents={}
     for agent in CONFIG["agents"]:
         jobs=[]
-        for owner,payload,state in rows:
+        for owner,payload,state,key in rows:
             if owner!=agent:
                 continue
             j=json.loads(payload)
-            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":None,"recruiter_email":None,"recruiter_phone":None,"current_state":state})
+            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":None,"recruiter_email":None,"recruiter_phone":None,"current_state":state,"simulation_state":attempts.get(key),"handoff_state":handoffs.get((key,agent)),"reviewed_confirmation_hints":confirmations.get((key,agent),0),"live_attempt":live.get((key,agent)),"employer_verified":False})
         runs=[json.loads(p) for a,p in metrics if a==agent]
-        agents[agent]={"reserved":len(jobs),"submitted":0,"reservation_shortfall":max(0,CONFIG["daily_target_per_agent"]-len(jobs)),"submission_shortfall":CONFIG["daily_target_per_agent"],"run_count":len(runs),"discovered_observations":sum(r["discovered"] for r in runs) if runs else None,"eligible_observations":sum(r["eligible"] for r in runs) if runs else None,"duplicates_within_runs":sum(r["duplicates"] for r in runs) if runs else None,"errors":[e for r in runs for e in r["errors"]],"jobs":jobs}
-    return {"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":0,"submission_shortfall":len(agents)*CONFIG["daily_target_per_agent"]},"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Live submission is not implemented."]}
+        agents[agent]={"reserved":len(jobs),"live_attempts":sum(j["live_attempt"] is not None for j in jobs),"live_unresolved":sum(j["live_attempt"] is not None and j["live_attempt"]["state"] in ("in_flight","outcome_unknown") for j in jobs),"candidate_reported":sum(j["handoff_state"]=="candidate_reported" for j in jobs),"reviewed_confirmation_jobs":sum(j["reviewed_confirmation_hints"]>0 for j in jobs),"submitted":0,"reservation_shortfall":max(0,CONFIG["daily_target_per_agent"]-len(jobs)),"submission_shortfall":CONFIG["daily_target_per_agent"],"run_count":len(runs),"discovered_observations":sum(r["discovered"] for r in runs) if runs else None,"eligible_observations":sum(r["eligible"] for r in runs) if runs else None,"duplicates_within_runs":sum(r["duplicates"] for r in runs) if runs else None,"errors":[e for r in runs for e in r["errors"]],"jobs":jobs}
+    return {"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run-and-assisted-tracking","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":0,"submission_shortfall":len(agents)*CONFIG["daily_target_per_agent"]},"reviewed_email_hints":[{"decision":d,"category":c,"count":n} for d,c,n in reviewed],"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Gated live transport exists; no verified receipt integration. Candidate reports and HTTP acknowledgements are not verified submissions."]}
 
 def main():
     p=argparse.ArgumentParser()
