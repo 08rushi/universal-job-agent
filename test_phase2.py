@@ -239,3 +239,32 @@ class PhaseTwoTests(unittest.TestCase):
         decision = dict(snapshot=row["snapshot"], reviewer="fixture", approved=True,
                         facts={"annual_salary_min_inr":800000}, evidence={"annual_salary_min_inr":"8-14 LPA"})
         self.assertEqual(Reviews(self.db).approve(decision, PROFILE)["state"], "rejected")
+
+    def test_evidence_cannot_omit_digits_or_negation(self):
+        from vacancy_review import Reviews
+        cases = [
+            ("Minimum 12 years experience","2 years experience","minimum_experience",2),
+            ("9.14 LPA","14 LPA","annual_salary_min_inr",1400000),
+            ("8 \u2014 14 LPA","8 \u2014 14 LPA","annual_salary_min_inr",1400000),
+            ("8 \u2014 14 LPA","14 LPA","annual_salary_min_inr",1400000),
+            ("No visa sponsorship","visa sponsorship","location_eligible",True),
+            ("Not open to India","India","india_eligible",True),
+        ]
+        for text, quote, field, value in cases:
+            with self.subTest(text=text, quote=quote):
+                job = dict(JOB, description=text, location="London", minimum_experience=None,
+                           annual_salary_min_inr=None)
+                row, = run("gemini", PROFILE, [Source("fixture",[job])], self.db)["review"]
+                with self.assertRaises(ValueError):
+                    Reviews(self.db).approve(dict(snapshot=row["snapshot"], reviewer="fixture",
+                        approved=True, facts={field:value}, evidence={field:quote}), PROFILE)
+
+    def test_transitive_aliases_survive_restart(self):
+        a = dict(JOB, url="https://example.com/a", employer_reference="XY-1")
+        b = dict(JOB, url="https://example.com/b", application_url="https://apply.example/one")
+        c = dict(a, url="https://example.com/c", application_url=b["application_url"])
+        result = run("gemini", PROFILE, [Source("feed",[a,b,c])], self.db)
+        self.assertEqual(result["duplicates"], 2)
+        self.assertEqual(len(result["reserved"]), 1)
+        self.assertFalse(run("chatgpt", PROFILE, [Source("other",[b])], self.db)["reserved"])
+        self.assertFalse(run("chatgpt", PROFILE, [Source("other",[dict(JOB,url=c["url"])])], self.db)["reserved"])

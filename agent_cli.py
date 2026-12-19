@@ -51,9 +51,9 @@ def run(agent,profile,sources,db,limit=None,*,daily_capacity=None,ai_provider=No
                 review["diagnostic"]=safe_error(exc)
         reviews.append(review)
     queue=ApplicationQueue(db)
-    eligible = [row["job"] for row in result["jobs"] if row["eligible"]]
-    added = sum(queue.enqueue(job, profile) for job in eligible)
-    current = {identity(job): job["snapshot"] for job in eligible}
+    eligible = [row for row in result["jobs"] if row["eligible"]]
+    added = sum(queue.enqueue(row["job"], profile, group_aliases=row["aliases"]) for row in eligible)
+    current = {identity(row["job"]): row["job"]["snapshot"] for row in eligible}
     reserved=[]
     for _ in range(min(target, len(current))):
         item=queue.allocate(agent,profile,daily_capacity=capacity,current=current)

@@ -36,13 +36,27 @@ def discover(sources,profile, *, reviews=None):
                 except (ValueError,TypeError,KeyError) as exc:
                     errors.append({"source":source.name,"error":str(exc)})
     rows.sort(key=lambda r:(not r["eligible"],r["priority"],-(r["skill_score"] or 0),-freshness(r["job"]),r["job"]["url"]))
-    seen=set()
-    unique=[]
-    for row in rows:
-        names = aliases(row["job"])
-        duplicate = bool(names & seen)
-        seen.update(names)
-        if duplicate:
-            continue
-        unique.append(row)
+    unique = group_duplicates(rows)
     return {"jobs":unique,"errors":errors,"duplicates":len(rows)-len(unique)}
+
+
+def group_duplicates(rows):
+    """Connect every alias before choosing the highest ranked row per group."""
+    parents = list(range(len(rows)))
+    owners = {}
+
+    def root(index):
+        while parents[index] != index:
+            parents[index] = parents[parents[index]]
+            index = parents[index]
+        return index
+
+    for index, row in enumerate(rows):
+        for name in aliases(row["job"]):
+            left, right = root(index), root(owners.setdefault(name, index))
+            parents[max(left, right)] = min(left, right)
+
+    groups = {}
+    for name, index in owners.items():
+        groups.setdefault(root(index), []).append(name)
+    return [dict(rows[index], aliases=sorted(groups[index])) for index in sorted(groups)]

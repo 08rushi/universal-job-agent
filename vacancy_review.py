@@ -16,7 +16,12 @@ def evidence_text(job):
                       public_text(job.get("description", ""))])
 
 
+def normalized_dashes(text):
+    return re.sub(r"[\u2010-\u2015\u2212]", "-", text)
+
+
 def supported(field, value, quote):
+    quote = normalized_dashes(quote)
     if field == "required_skills":
         return (isinstance(value, list) and 0 < len(value) <= 100
                 and all(isinstance(skill, str) and skill.strip()
@@ -80,8 +85,17 @@ def validate(job, decision):
             raise ValueError("Cannot overwrite a structured source fact")
         start = text.index(quote)
         end = start + len(quote)
+        before = normalized_dashes(text[max(0, start-100):start])
+        after = normalized_dashes(text[end:end+50])
+        if (quote != quote.strip()
+                or (quote[0].isalnum() and before[-1:].isalnum())
+                or (quote[-1].isalnum() and after[:1].isalnum())
+                or (quote[0].isdigit() and re.search(r"\d[.,]$", before))):
+            raise ValueError("Quote cuts through a word or number")
+        prefix = re.split(r"[.!?;\n]", before)[-1]
+        if value and re.search(r"\b(?:no|not|without|excluding|except|cannot|outside)\b", prefix, re.I):
+            raise ValueError("Quote omits a possible restriction")
         if field == "annual_salary_min_inr":
-            before, after = text[max(0, start-60):start], text[end:end+40]
             if (re.search(r"(?:up\s*to|maximum|max\.?|cap(?:ped)? at|[\d,]\s*(?:[-\u2013]|to))\s*:?\s*(?:INR|\u20b9)?\s*$", before, re.I)
                     or re.match(r"\s*(?:per month|/month|monthly|maximum|or less)\b", after, re.I)):
                 raise ValueError("Salary ceiling or period is not a verified annual minimum")

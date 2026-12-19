@@ -2,7 +2,7 @@
 
 ## Phase 2 discovery and screening - 19 December 2026
 
-The [review guide](docs/DISCOVERY.md) covers the new evidence store, authorized inputs, location policy and upgrade procedure. The local full suite passed 134 tests including 17 Phase 2 tests. Public previews processed 497 listings with zero reservations. Controlled CLI and concurrent runs each proved single reservation and no submission. No production application or live AI execution was part of this validation.
+The [review guide](docs/DISCOVERY.md) covers the new evidence store, authorized inputs, location policy and upgrade procedure. The local full suite passed 136 tests including 19 Phase 2 tests. Public previews processed 497 listings with zero reservations. Controlled CLI and concurrent runs each proved single reservation and no submission. No production application or live AI execution was part of this validation.
 
 ## Phase 1 integration - 19 December 2026
 

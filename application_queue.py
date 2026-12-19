@@ -35,20 +35,34 @@ class ApplicationQueue:
         from vacancy_review import Reviews, apply_review
         return job == apply_review(json.loads(row[0]), job["snapshot"], Reviews.latest(db, job["snapshot"]))
 
-    def enqueue(self,job,profile):
+    def enqueue(self,job,profile,*,group_aliases=()):
         result=screen(profile,job)
         if not result["eligible"]:
             return False
         key=identity(job)
         with closing(self.ledger.connect()) as db, db:
             db.execute("BEGIN IMMEDIATE")
-            if db.execute("SELECT 1 FROM claims JOIN jobs USING(job_key) WHERE job_key=? OR url=?",(key,canonical(job["url"]))).fetchone():
-                return False
-            names = aliases(job)
+            names = aliases(job).union(group_aliases)
             if not self.current_review(db, job):
                 return False
-            if any(db.execute("SELECT 1 FROM vacancy_aliases WHERE alias=?", (name,)).fetchone()
-                   for name in names):
+            owners = set()
+            for name in names:
+                row = db.execute("SELECT job_key FROM vacancy_aliases WHERE alias=?", (name,)).fetchone()
+                if row:
+                    owners.add(row[0])
+            if owners:
+                # A new mirror may add previously unseen identifiers to a known job.
+                # Prefer an existing reservation over any still-queued copies.
+                fixed = {owner for owner in owners if db.execute(
+                    "SELECT state FROM application_queue WHERE job_key=?", (owner,)
+                ).fetchone()[0] != "queued"}
+                owner = min(fixed) if fixed else (key if key in owners else min(owners))
+                for duplicate in owners - fixed - {owner}:
+                    db.execute("UPDATE vacancy_aliases SET job_key=? WHERE job_key=?", (owner, duplicate))
+                    db.execute("DELETE FROM application_queue WHERE job_key=? AND state='queued'", (duplicate,))
+                db.executemany("INSERT OR IGNORE INTO vacancy_aliases VALUES(?,?)", [(n, owner) for n in names])
+                return False
+            if db.execute("SELECT 1 FROM claims JOIN jobs USING(job_key) WHERE job_key=? OR url=?",(key,canonical(job["url"]))).fetchone():
                 return False
             inserted = db.execute("INSERT OR IGNORE INTO application_queue(job_key,url,payload,priority,score) VALUES(?,?,?,?,?)",
                 (key,canonical(job["url"]),json.dumps(job),result["priority"],result["skill_score"])).rowcount
