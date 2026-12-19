@@ -2,6 +2,10 @@
 
 A Python job-search assistant for a single private SQLite workspace. It discovers vacancies, screens verified facts, reserves jobs across three agent identities and produces daily reports. The scheduled path runs in dry-run mode. A reservation, candidate report or HTTP acknowledgement does not establish a verified application.
 
+## Release readiness
+
+The [one-application pilot and recovery guide](docs/RELEASE.md) covers candidate approval, independent receipt review, offline recovery and audit. Only synthetic trials are complete. Live expansion remains disabled.
+
 ## Daily operation
 
 Follow the [single-host runbook](deployment/README.md) for the disabled-by-default Termux runner, provider checks, Gmail setup and recovery. Run `python operations.py --check` before scheduling. The live Android and OAuth trials remain pending.
@@ -10,7 +14,7 @@ Follow the [single-host runbook](deployment/README.md) for the disabled-by-defau
 
 Use Python 3.12 in an isolated environment. Run from the repository root. Keep the verified profile, resume, answers, mailbox credentials and database under ignored private/ storage. Never commit them.
 
-1. Install resume readers with `python -m pip install -r requirements.txt`. Read-only Gmail access has separate dependencies in requirements-gmail.txt.
+1. Install resume readers and receipt verification dependencies with `python -m pip install -r requirements.txt`. Read-only Gmail access has separate dependencies in requirements-gmail.txt.
 2. Copy profile.example.json to private/profile.json and enter verified skills and experience. Save an authorized JSON array of listings to private/jobs.json.
 3. Run `python agent_cli.py --agent gemini --json private/jobs.json` and then `python reporting.py`. The agent name identifies a reservation owner. No model call is needed. Reports are written under reports/YYYY-MM-DD/.
 4. For approved public feeds use `--greenhouse BOARD COMPANY` or `--lever BOARD COMPANY us` (or eu). Missing salary, skills or other facts may require review. Optional AI analysis is advisory and must use public text only.

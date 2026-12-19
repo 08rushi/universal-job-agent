@@ -66,7 +66,7 @@ Use `python -m portals.company_inspection "CAREER_URL" "APPLICATION_URL" --revie
 - Use `python assisted_cli.py pending --agent gemini` to list handoffs awaiting reconciliation.
 - After a browser closure, connection failure or uncertain result, use `python assisted_cli.py interrupt "JOB_KEY" --agent gemini`. Do not retry. Check the employer's application history or confirmation with the correct job reference first.
 - Only after personally completing an application use `python assisted_cli.py attest "JOB_KEY" --agent gemini`. Supply the receipt evidence at the hidden prompt. The ledger stores a digest. Candidate attestation and reviewed email hints do not count as independently verified submissions.
-- Run `python reporting.py` to reconcile owner, job URL and current state. For a future approved pilot confirm the exact employer, job reference, role, timestamp, approved resume version, consent and genuine receipt. Keep evidence private. A pilot needs separate authorization.
+- Run `python reporting.py` to reconcile owner, job URL and current state. For a future approved pilot confirm the exact employer, job reference, role, timestamp, approved resume version, consent and genuine receipt. Keep evidence private. A pilot needs separate authorization. Follow the [single-use pilot workflow](RELEASE.md) before creating a handoff.
 
 ## Local tests and rollout
 

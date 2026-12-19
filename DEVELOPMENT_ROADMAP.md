@@ -2,6 +2,15 @@
 
 Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
 
+## Phase 5 / L07 and proposed follow-on work
+
+[Release checklist](docs/RELEASE.md). A controlled workflow covers a single approved handoff, unknown outcomes, independent portal review, duplicate prevention and reporting. Live acceptance still needs a specific approved vacancy, candidate inputs, a trusted independent reviewer and genuine employer evidence. Phase 4 external trials remain open.
+
+The roadmap previously ended at L07. Phase 6 and Phase 7 below use the unresolved recovery and operational acceptance backlog as working scope.
+
+- **Phase 6**. Offline snapshot and recovery drill implemented. Real primary recovery and coordinated failover remain unverified.
+- **Phase 7**. Local receipt, report and unresolved-attempt audit implemented. Device, provider, cost and expansion decisions need real evidence.
+
 ## Phase 4 implementation and open trials
 
 The [deployment guide](deployment/README.md) covers the installer, 08:00 IST tick, recovery, provider diagnostics, resumable read-only Gmail windows and local report delivery. Controlled restart and public discovery tests passed. Device acceptance, live provider independence, Gmail consent and any second host remain open. Keep L07 gated.

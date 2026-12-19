@@ -47,6 +47,10 @@ def build_report(db,day):
                 states = dict(conn.execute("SELECT agent,state FROM scheduled_runs WHERE day=?", (day.isoformat(),)))
                 operations["operations"] = {"gmail": row[0], "initial_providers": json.loads(row[1]),
                                             "runs": {a: states.get(a, "blocked") for a in CONFIG["agents"]}}
+        receipts = {}
+        if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='pilot_receipts'").fetchone():
+            receipts = {(k, a): stamp for k, a, stamp in conn.execute(
+                "SELECT job_key,agent,submitted_ist FROM pilot_receipts")}
         handoffs={}
         confirmations={}
         if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='assisted_attempts'").fetchone():
@@ -66,16 +70,20 @@ def build_report(db,day):
             if owner!=agent:
                 continue
             j=json.loads(payload)
-            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":j.get("application_url") or j["url"],"verified_facts":j.get("verified_facts",[]),"recruiter_email":None,"recruiter_phone":None,"current_state":state,"simulation_state":attempts.get(key),"handoff_state":handoffs.get((key,agent)),"reviewed_confirmation_hints":confirmations.get((key,agent),0),"live_attempt":live.get((key,agent)),"employer_verified":False})
+            jobs.append({"company":j["company"],"title":j["title"],"location":j.get("location"),"fully_remote":j.get("fully_remote"),"annual_salary_min_inr":j.get("annual_salary_min_inr"),"discovery_source":j.get("source"),"job_url":j["url"],"application_url":j.get("application_url") or j["url"],"verified_facts":j.get("verified_facts",[]),"recruiter_email":None,"recruiter_phone":None,"current_state":state,"simulation_state":attempts.get(key),"handoff_state":handoffs.get((key,agent)),"reviewed_confirmation_hints":confirmations.get((key,agent),0),"live_attempt":live.get((key,agent)),"employer_verified":False,"independent_receipt_verified":(key,agent) in receipts,"verified_submission_ist":receipts.get((key,agent))})
         runs=[json.loads(p) for a,p in metrics if a==agent]
         agents[agent]={"reserved":len(jobs),"live_attempts":sum(j["live_attempt"] is not None for j in jobs),"live_unresolved":sum(j["live_attempt"] is not None and j["live_attempt"]["state"] in ("in_flight","outcome_unknown") for j in jobs),"candidate_reported":sum(j["handoff_state"]=="candidate_reported" for j in jobs),"reviewed_confirmation_jobs":sum(j["reviewed_confirmation_hints"]>0 for j in jobs),"submitted":0,"reservation_shortfall":max(0,CONFIG["daily_target_per_agent"]-len(jobs)),"submission_shortfall":CONFIG["daily_target_per_agent"],"run_count":len(runs),"discovered_observations":sum(r["discovered"] for r in runs) if runs else None,"eligible_observations":sum(r["eligible"] for r in runs) if runs else None,"duplicates_within_runs":sum(r["duplicates"] for r in runs) if runs else None,"errors":[e for r in runs for e in r["errors"]],"jobs":jobs}
+        verified = [{"job_key": k, "submitted_ist": stamp, "source": "independent_portal_review"}
+                    for (k, a), stamp in receipts.items() if a == agent and stamp[:10] == day.isoformat()]
+        agents[agent].update(verified_submissions=verified, submitted=len(verified),
+                             submission_shortfall=max(0, CONFIG["daily_target_per_agent"] - len(verified)))
         agents[agent]["analysis"] = {
             key: sum(r.get("analysis", {}).get(key, 0) for r in runs)
             for key in ("success", "failed", "budget_exhausted")
         }
         for metric in ("review_count", "reviewed", "rejected"):
             agents[agent][metric + "_observations"] = sum(r.get(metric, 0) for r in runs) if runs else None
-    return {**operations,"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run-and-assisted-tracking","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":0,"submission_shortfall":len(agents)*CONFIG["daily_target_per_agent"]},"reviewed_email_hints":[{"decision":d,"category":c,"count":n} for d,c,n in reviewed],"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Gated live transport exists; no verified receipt integration. Candidate reports and HTTP acknowledgements are not verified submissions."]}
+    return {**operations,"date":day.isoformat(),"timezone":"Asia/Kolkata","mode":"dry-run-and-assisted-tracking","agents":agents,"totals":{"reserved":sum(a["reserved"] for a in agents.values()),"submitted":sum(a["submitted"] for a in agents.values()),"submission_shortfall":sum(a["submission_shortfall"] for a in agents.values())},"reviewed_email_hints":[{"decision":d,"category":c,"count":n} for d,c,n in reviewed],"email_hints":[{"category":c,"matched":bool(m),"count":n,"review_required":True} for c,m,n in mail],"notes":["Discovery counts are observations, not globally unique jobs.","Job states are current, not historical end-of-day snapshots.","Email hints are unverified; empty results do not prove no mail.","Verified counts use independently reviewed employer portal evidence by submission date in IST. Candidate reports and HTTP acknowledgements are not verified submissions."]}
 
 def write_report(report, output):
     folder = Path(output) / report["date"]

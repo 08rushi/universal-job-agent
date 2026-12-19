@@ -96,11 +96,14 @@ def main():
     p.add_argument("action", choices=["preview","prepare","attest","interrupt","pending","company"])
     p.add_argument("key", nargs="?")
     p.add_argument("--agent", required=True, choices=CONFIG["agents"])
+    p.add_argument("--pilot", action="store_true", help="One approved handoff with independent review")
     p.add_argument("--fields", type=Path)
     p.add_argument("--review", type=Path)
     p.add_argument("--career-url")
     p.add_argument("--reviewed-host")
     args = p.parse_args()
+    if args.pilot and args.action != "prepare":
+        p.error("--pilot requires prepare")
     private = ROOT/"private"
     if not (private/"jobs.sqlite").is_file():
         p.error("Run the reservation workflow first")
@@ -144,7 +147,13 @@ def main():
         summary["questions"] = grouped_questions(inputs["fields"])
         print(json.dumps(summary, indent=2))
         if args.action == "prepare" and result["state"] in ("ready_for_review","manual_steps_required"):
-            if input("Review your private answers, consent and resume. Type HANDOFF to continue: ") == "HANDOFF":
+            reviewer = None
+            if args.pilot:
+                reviewer = (private/"reviewer.pub").read_text(encoding="ascii").strip()
+                print(json.dumps({"reviewer_key": reviewer, "resume_digest": result["resume_digest"],
+                                  "review_digest": result["review_digest"], "job_key": key, "agent": agent}))
+            phrase = "APPROVE ONE PILOT" if args.pilot else "HANDOFF"
+            if input(f"Review permission, answers, consent and resume. Type {phrase} to continue: ") == phrase:
                 if refresh_fields(url) != inputs["fields"]:
                     raise ValueError("Hosted form changed. Inspect and review again.")
                 fresh = load_inputs(args, private, url)
@@ -152,7 +161,7 @@ def main():
                     raise ValueError("Application inputs changed during review")
                 checked = service.prepare(key, agent, **fresh, issue_token=True)
                 print(json.dumps(service.begin(key, agent, checked["preparation_token"], reviewed=True,
-                                               review_digest=result["review_digest"])))
+                                               review_digest=result["review_digest"], pilot_reviewer=reviewer)))
                 print("Complete the application yourself on the official site. Do not retry an uncertain attempt.")
     except (ValueError, OSError, TypeError) as exc:
         p.error(str(exc))

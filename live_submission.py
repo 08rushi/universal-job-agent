@@ -33,7 +33,8 @@ def execute_greenhouse(db,key,agent,profile,*,authorized_board,answers,resume,at
         if not row or row[1:]!=("prepared",agent):
             raise ValueError("Owned prepared application required")
         job=json.loads(row[0])
-        if not screen(profile,job)["eligible"]:
+        from application_queue import ApplicationQueue
+        if not ApplicationQueue.current_review(conn, job) or not screen(profile,job)["eligible"]:
             raise ValueError("Job no longer eligible")
         ensure_no_attempt(conn,key)
         request=build_request(job["url"],authorized_board=authorized_board,api_key=credential,answers=answers,resume=resume,attachment_policy=attachment_policy,reviewed_fields=reviewed_fields)

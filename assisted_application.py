@@ -92,7 +92,7 @@ class Assisted:
             db.execute("INSERT INTO assisted_resume_bindings VALUES(?,?,?)", (key,str(path),attachment["sha256"]))
             return {**preview, "preparation_token":token}
 
-    def begin(self,key,agent,token=None,*,reviewed=False,review_digest=None):
+    def begin(self,key,agent,token=None,*,reviewed=False,review_digest=None,pilot_reviewer=None):
         """Reserve a candidate-operated handoff before opening the application."""
         with closing(self.ledger.connect()) as db,db:
             db.execute("BEGIN IMMEDIATE")
@@ -119,6 +119,9 @@ class Assisted:
             if permission(json.loads(row[0])["url"])["mode"]!="assisted":
                 raise ValueError("Manual-only portal")
             ensure_no_attempt(db,key)
+            if pilot_reviewer is not None:
+                from pilot import bind
+                bind(db, key, agent, row[0], review_digest, resume[1], pilot_reviewer)
             if db.execute("INSERT OR IGNORE INTO assisted_attempts(job_key,agent,state) VALUES(?,?,'handed_off')",(key,agent)).rowcount!=1:
                 raise ValueError("Existing handoff; do not reapply")
             db.execute("DELETE FROM assisted_preparations WHERE job_key=?",(key,))
