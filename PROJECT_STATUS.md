@@ -1,5 +1,9 @@
 # Project status
 
+## Release readiness - 19 December 2026
+
+The [release runbook](docs/RELEASE.md) documents the controlled pilot, signed reviewer evidence, private recovery drill and consistency audit. Synthetic fixtures cover a single receipt across concurrent reconciliations, day boundaries, failed publication and transport interruption. No real candidate submission, reviewer verification, secondary deployment or employer-issued receipt has been demonstrated.
+
 ## Phase 4 operations - 19 December 2026
 
 A temporary Windows workspace exercised the scheduled path at a simulated 08:00 IST with a synthetic profile. Each worker observed 225 GitLab Greenhouse listings with zero eligible jobs, reservations or submissions. The second tick reused the report. The three observations cover the same board. Controlled fixtures exercised boot commands, log rotation, provider failure isolation, mail pagination and report recovery. No connected Android device, approved mailbox token or authenticated provider configuration was available for this trial. See the [device checklist](deployment/README.md).

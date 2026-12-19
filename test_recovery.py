@@ -35,6 +35,15 @@ class RecoveryTests(unittest.TestCase):
             restore(self.out, self.private)
         self.assertNotIn("PRIVATE", str(audit(self.restored)))
 
+    def test_reject_empty_and_unrelated_database(self):
+        self.db.write_bytes(b"")
+        with self.assertRaises(ValueError):
+            snapshot(self.private, self.out, stopped=True)
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("CREATE TABLE unrelated(id INTEGER)")
+        with self.assertRaises(ValueError):
+            audit(self.private)
+
     def test_fail_closed(self):
         with self.assertRaises(ValueError):
             snapshot(self.private, self.out)

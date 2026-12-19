@@ -252,3 +252,7 @@ class ApplicationTests(unittest.TestCase):
                 data = json.loads((folder/(name+".json")).read_text(encoding="utf8"))
                 self.assertEqual(data.get("totals", data)["submitted"], 1)
                 self.assertNotIn("fixture-ref", str(data))
+            from recovery import audit
+            self.assertTrue(audit(private)["receipt_reports_consistent"])
+            (folder/"gemini.json").write_text("{}")
+            self.assertFalse(audit(private)["receipt_reports_consistent"])

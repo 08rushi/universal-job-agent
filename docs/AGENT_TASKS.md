@@ -15,14 +15,14 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 - [ ] T01 READY — Assign the first tasks, identify independent reviewers and verify accounts and notification routes. Post owner, branch and acceptance checks.
 - [x] T02 RESOLVED - Pune and India-eligible fully remote first, then verified worldwide opportunities. Daily 12-15 is a target, subject to capacity.
 - [ ] T03 NEXT after Q02 — Verify required checks and the review path on a test PR. Record who can merge and how to escalate when agents share a GitHub identity.
-- [ ] T04 NEXT after F05, B04 and Q04 — Assemble pilot evidence and request the owner's decision for one permitted submission.
+- [ ] T04 PILOT EVIDENCE PENDING - See RELEASE.md for approval, proof, recovery and reporting.
 
 ## Codex · Backend developer
 
 - [x] B01 IMPLEMENTED — Finish the evidence slice in PR #3. Verify offsets and preserve existing output keys and review-only status.
 - [x] B02 IMPLEMENTED — Add an optional provider-backed extraction path with bounded inputs, schema and evidence validation, and local review fallback.
 - [ ] B03 NEXT after A02 — Expose atomic claim and owner-checked transition operations to authorized workers. Test races, failure and repeat requests.
-- [ ] B04 NEXT after B03 — Reconcile interrupted attempts and persist verified receipt evidence. Prevent ambiguous attempts from triggering an automatic repeat submission.
+- [x] B04 IMPLEMENTED - Interrupted attempts stay blocked. Signed independent portal review binds the receipt to one pilot.
 
 ## Antigravity · Frontend and full-stack developer
 
@@ -30,7 +30,7 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 - [x] F02 IMPLEMENTED - Discovery evidence, field indices, required questions and application links are in the local review workflow.
 - [x] F03 IMPLEMENTED - See the [portal matrix](APPLICATIONS.md).
 - [ ] F04 DEVICE TRIAL PENDING - Runner and durable status implemented. Exercise locked-screen, reboot and late start on one device.
-- [ ] F05 PILOT PENDING - Synthetic handoff and receipt checklist verified. An approved real vacancy and candidate review are required for L07.
+- [ ] F05 PILOT PENDING - Synthetic pilot complete. Candidate-approved real vacancy and independent portal review still required.
 - [ ] F06 OAUTH TRIAL PENDING - Read-only cursor, review and reports implemented. Verify with an approved mailbox.
 
 ## Gemini · QA and tester
@@ -38,7 +38,7 @@ Role IDs below are separate from the historical F-series commit numbers. The [de
 - [x] Q01 IMPLEMENTED — Replace hardcoded Edge in fixture tests with reproducible Playwright Chromium setup. Verify on Linux and Windows where available.
 - [x] Q02 IMPLEMENTED — Add CI for unit and browser fixtures without private credentials or paid dependencies.
 - [ ] Q03 DEVICE EVIDENCE PENDING - Controlled recovery and shortfalls tested. Record actual device timestamps and verify no repeated claims.
-- [ ] Q04 NEXT after B03, B04 and F05 — Independently test races, unknown attempts, consent handoffs and receipt attribution. Verify free fallback before claiming it works.
+- [ ] Q04 PARTIAL - Races, interrupted outcomes and receipt attribution tested. Live fallback and cost proof remain open.
 
 ## GitHub Copilot Free · VS Code helper
 

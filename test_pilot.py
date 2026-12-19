@@ -78,6 +78,34 @@ class PilotTests(unittest.TestCase):
         self.assertEqual(build_report(self.db, "2020-01-01")["totals"]["submitted"], 0)
         self.assertEqual(len([e for e in Execution(self.db).history(self.key) if e["state"]=="receipt_verified"]), 1)
 
+    def test_recovery_retains_proof_and_detects_damage(self):
+        from recovery import snapshot, restore, audit
+        signed = self.sign(self.document())
+        reconcile(self.db, signed)
+        root = self.db.parent
+        snapshot(root, root/"backup", stopped=True)
+        self.assertTrue(restore(root/"backup", root/"drill")["pilot_receipt"])
+        with closing(self.a.ledger.connect()) as db, db:
+            db.execute("UPDATE pilot_receipts SET proof='{}'")
+        with self.assertRaises(ValueError):
+            audit(root)
+
+    def test_publication_lock_and_replay(self):
+        from pilot import publish
+        import sqlite3
+        signed = self.sign(self.document())
+        with closing(sqlite3.connect(self.db.parent/"cycle.sqlite")) as lock:
+            lock.execute("BEGIN IMMEDIATE")
+            with self.assertRaises(sqlite3.OperationalError):
+                publish(self.db, signed)
+        self.assertEqual(self.report()["totals"]["submitted"], 0)
+        with patch("pilot.write_report", side_effect=OSError), self.assertRaises(OSError):
+            publish(self.db, signed)
+        self.assertEqual(self.report()["totals"]["submitted"], 1)
+        with patch("pilot.write_report") as write:
+            self.assertFalse(publish(self.db, signed)["recorded"])
+            write.assert_called_once()
+
     def test_pilot_blocks_second_job(self):
         self.begin()
         from application_queue import ApplicationQueue
