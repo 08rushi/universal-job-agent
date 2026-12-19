@@ -2,6 +2,10 @@
 
 Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
 
+## Phase 8 / production integration
+
+The [production checks](deployment/README.md#phase-8-production-checks) separate public source availability from private deployment. A live public feed check and synthetic candidate dry run succeeded. No active Android checkout, authorized mailbox, independent live provider results or approved application evidence were available in the integration workspace. A green public workflow cannot close those items. Keep expansion disabled until the [release gates](docs/RELEASE.md) are met.
+
 ## Phase 5 / L07 and proposed follow-on work
 
 [Release checklist](docs/RELEASE.md). A controlled workflow covers a single approved handoff, unknown outcomes, independent portal review, duplicate prevention and reporting. Live acceptance still needs a specific approved vacancy, candidate inputs, a trusted independent reviewer and genuine employer evidence. Phase 4 external trials remain open.

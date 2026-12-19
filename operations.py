@@ -13,7 +13,7 @@ from engine import CONFIG
 from gmail_client import incremental, service
 from gmail_tracking import MailTracker
 from reporting import IST, build_report, write_report
-from scheduler import ROOT, Scheduler, configuration
+from scheduler import ROOT, Scheduler, configuration, cron_credentials
 
 
 def check(root):
@@ -22,10 +22,11 @@ def check(root):
     checks = {"storage": os.access(private, os.W_OK) and
               (os.name != "posix" or not private.stat().st_mode & 0o077)}
     providers = settings.get("ai_providers", {})
+    credentials = cron_credentials(private, settings) or os.environ
     if "gemini" in providers:
-        checks["gemini"] = bool(os.getenv("GEMINI_API_KEY") and
-                                re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", os.getenv("JOB_AGENT_GEMINI_MODEL", ""))
-                                and os.getenv("JOB_AGENT_GEMINI_FREE_TIER") == "confirmed")
+        checks["gemini"] = bool(credentials.get("GEMINI_API_KEY") and
+                                re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", credentials.get("JOB_AGENT_GEMINI_MODEL", ""))
+                                and credentials.get("JOB_AGENT_GEMINI_FREE_TIER") == "confirmed")
     if "antigravity" in providers:
         checks["antigravity"] = bool(os.getenv("LOCALAPPDATA") and
             (Path(os.environ["LOCALAPPDATA"]) / "agy/bin/agy.exe").is_file())

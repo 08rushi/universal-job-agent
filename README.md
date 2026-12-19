@@ -2,6 +2,10 @@
 
 A Python job-search assistant for a single private SQLite workspace. It discovers vacancies, screens verified facts, reserves jobs across three agent identities and produces daily reports. The scheduled path runs in dry-run mode. A reservation, candidate report or HTTP acknowledgement does not establish a verified application.
 
+## Production checks
+
+The [public feed monitor](https://github.com/08rushi/universal-job-agent/actions/workflows/public-feeds.yml) exercises the GitLab and Zoox adapters independently of private workers. Run `python production.py` on the primary to check local evidence without starting a job or sending data. See [Phase 8 operations](deployment/README.md#phase-8-production-checks) for the limits and rollback steps.
+
 ## Release readiness
 
 The [one-application pilot and recovery guide](docs/RELEASE.md) covers candidate approval, independent receipt review, offline recovery and audit. Only synthetic trials are complete. Live expansion remains disabled.

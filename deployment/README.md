@@ -28,3 +28,22 @@ Use `python gmail_review.py --pending`, then --match MESSAGE JOB or --dismiss ME
 ## Disable and roll back
 
 Set enabled false, run `python deployment/install.py --remove` from the installed revision and wait for workers to stop. Check for other users of the wake lock before releasing it. The installer leaves Cronie and unrelated jobs alone. Before upgrade, stop all writers and back up private storage securely. This version adds daily_operations, mail_imports and gmail_cursor on demand, plus a separate cycle.sqlite lock file. Older code ignores the new tables. Roll back code while retaining current claims and provider budgets. Never restore a stale snapshot over newer activity or copy live SQLite files. Keep the old host stopped during recovery.
+
+## Phase 8 production checks
+
+### Public sources
+
+The public-feeds workflow runs on relevant develop pushes, manual dispatch from develop and a daily schedule requested for 01:47 UTC (07:17 IST). GitHub can delay scheduled runs. It is limited to the public upstream repository, a standard Ubuntu runner and read-only repository access. It uses the GitLab Greenhouse and Zoox Lever public boards. No credentials, candidate profile, application ledger, artifacts or model calls are needed. This workflow cannot take over the private worker. See [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) before changing runner type or repository visibility.
+
+Run `python public_feeds.py` to reproduce it. Empty results, a malformed response or a rate limit produce a failing check. Inspect source availability before retrying. A failed monitor never authorizes another application attempt. Disable Public feed health in Actions to stop future runs. The private scheduler fetches each configured public source once per worker pass and shares that result. A failed fetch marks the affected pass partial.
+
+### Primary host
+
+Run `python production.py` from the primary checkout. It reads local evidence without invoking OAuth, provider calls or submission. It prints dates, flags, and validated provider labels only. Nonzero exit indicates missing evidence or pending reconciliation. It cannot witness a locked screen, prove reboot behavior, establish reviewer identity or authorize expansion.
+
+- scheduler_configured covers local settings and selected dependencies. termux_installed checks the expected boot file, cron entry and running daemon. Verify locked-screen and reboot behavior separately using the checklist above.
+- today_complete compares today's three worker states and published metadata with the daily reports. Disabled mail can coexist with a completed dry run. gmail_synced needs a completed sync and a closed cursor.
+- validated_today lists actual response_validated records. The current interactive ChatGPT bridge cannot establish autonomous operation. The Antigravity adapter still requires Windows. All-provider verification remains open on Android.
+- private_resume_present and reviewer_key_present check local presence and format only. pilot_verified requires the signed evidence and matching reports described in the [release runbook](../docs/RELEASE.md). A real trial still requires the exact approved posting, candidate-controlled handoff and independent review. Never copy test data into the primary ledger.
+
+If an authorized free-tier Gemini project is available but Cronie lacks the interactive environment, set gemini_credentials to private_file in private/scheduler.json and enable the existing gemini mapping. Create private/gemini.json locally with exactly three string fields named GEMINI_API_KEY, JOB_AGENT_GEMINI_MODEL and JOB_AGENT_GEMINI_FREE_TIER. Set the last to confirmed only after verifying the cost constraint. Protect the directory with mode 700 and the file with mode 600. Both operations.py and scheduler.py scope this file to the Gemini worker. No credentials are copied to crontab or other workers. To roll back, remove the provider mapping, restore environment mode and revoke unused credentials. No database migration is needed.

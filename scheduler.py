@@ -2,6 +2,9 @@
 import argparse
 import json
 import sqlite3
+import os
+import re
+from threading import Lock
 from contextlib import closing
 from datetime import datetime,time
 from pathlib import Path
@@ -69,6 +72,56 @@ class Scheduler:
             if db.execute("UPDATE scheduled_runs SET state='interrupted',finished=? WHERE day=? AND agent=? AND state='running'",(datetime.now(IST).isoformat(),day,agent)).rowcount!=1:
                 raise ValueError("No running record")
 
+def cron_credentials(private, settings):
+    mode = settings.get("gemini_credentials", "environment")
+    if mode == "environment":
+        return {}
+    if mode != "private_file" or settings.get("ai_providers", {}).get("gemini") != "gemini":
+        raise ValueError("Unexpected credential mode")
+    path = private / "gemini.json"
+    if (private.is_symlink() or path.is_symlink() or not path.is_file()
+            or (os.name == "posix" and (private.stat().st_mode | path.stat().st_mode) & 0o077)):
+        raise ValueError("Expected private local credentials")
+    with path.open("rb") as stream:
+        raw = stream.read(8193)
+    if len(raw) > 8192:
+        raise ValueError("Oversized provider configuration")
+    data = json.loads(raw)
+    required = {"GEMINI_API_KEY", "JOB_AGENT_GEMINI_MODEL", "JOB_AGENT_GEMINI_FREE_TIER"}
+    if (not isinstance(data, dict) or set(data) != required
+            or not all(isinstance(v, str) for v in data.values())
+            or not re.fullmatch(r"[!-~]+", data["GEMINI_API_KEY"])
+            or not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", data["JOB_AGENT_GEMINI_MODEL"])
+            or data["JOB_AGENT_GEMINI_FREE_TIER"] != "confirmed"):
+        raise ValueError("Invalid free-tier provider configuration")
+    return data
+
+
+class DailyFeed:
+    """Share one immutable public feed result across the scheduled worker pass."""
+    def __init__(self, source):
+        self.name = source.name
+        self.source = source
+        self.lock = Lock()
+        self.day = None
+
+    def fetch(self):
+        with self.lock:
+            day = datetime.now(IST).date()
+            if day != self.day:
+                try:
+                    self.rows = self.source.fetch()
+                except Exception:
+                    self.rows = None
+                    self.day = day
+                    raise
+                self.day = day
+            if self.rows is None:
+                raise RuntimeError("Public feed failed earlier in this cycle")
+            # Normalization creates a new job dict for each worker.
+            return self.rows
+
+
 def configuration(root=ROOT):
     if CONFIG["live_submission"] is not False:
         raise ValueError("Live submission unsupported")
@@ -88,9 +141,9 @@ def configuration(root=ROOT):
                 raise ValueError("Expected private export")
             sources.append(JsonSource(path))
         elif kind=="greenhouse":
-            sources.append(GreenhouseSource(item["board"],item["company"]))
+            sources.append(DailyFeed(GreenhouseSource(item["board"],item["company"])))
         elif kind=="lever":
-            sources.append(LeverSource(item["board"],item["company"],region=item.get("region","us")))
+            sources.append(DailyFeed(LeverSource(item["board"],item["company"],region=item.get("region","us"))))
         else:
             raise ValueError("Unsupported source")
     if not sources:
@@ -102,7 +155,15 @@ def configuration(root=ROOT):
     if type(settings.get("gmail", False)) is not bool:
         raise ValueError("Expected boolean Gmail opt-in")
     db = root / "private" / "jobs.sqlite"
-    return settings, lambda agent:run(agent,profile,sources,db,ai_provider=providers.get(agent))
+    def worker(agent):
+        from ai_gateway import scheduled_credentials
+        credentials = cron_credentials(root / "private", settings) if agent == "gemini" else None
+        token = scheduled_credentials.set(credentials or None)
+        try:
+            return run(agent, profile, sources, db, ai_provider=providers.get(agent))
+        finally:
+            scheduled_credentials.reset(token)
+    return settings, worker
 
 def configured_worker():
     return configuration()[1]
