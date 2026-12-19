@@ -92,9 +92,14 @@ def validate(job, decision):
                 or (quote[-1].isalnum() and after[:1].isalnum())
                 or (quote[0].isdigit() and re.search(r"\d[.,]$", before))):
             raise ValueError("Quote cuts through a word or number")
-        prefix = re.split(r"[.!?;\n]", before)[-1]
-        if value and re.search(r"\b(?:no|not|without|excluding|except|cannot|outside)\b", prefix, re.I):
-            raise ValueError("Quote omits a possible restriction")
+        prefix = re.split(r"[.!?;\n]", text[:start])[-1]
+        suffix = re.split(r"[.!?;\n]", text[end:])[0]
+        clause = prefix + quote + suffix
+        if value and re.search(
+                r"\b(?:no|not|without|excluding|except|cannot|outside|unavailable|prohibited|"
+                r"forbidden|ineligible|unsupported|disallowed|isn't|aren't|won't|can't)\b",
+                clause, re.I):
+            raise ValueError("Quote contains or omits a possible restriction")
         if field == "annual_salary_min_inr":
             if (re.search(r"(?:up\s*to|maximum|max\.?|cap(?:ped)? at|[\d,]\s*(?:[-\u2013]|to))\s*:?\s*(?:INR|\u20b9)?\s*$", before, re.I)
                     or re.match(r"\s*(?:per month|/month|monthly|maximum|or less)\b", after, re.I)):

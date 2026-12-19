@@ -249,6 +249,9 @@ class PhaseTwoTests(unittest.TestCase):
             ("8 \u2014 14 LPA","14 LPA","annual_salary_min_inr",1400000),
             ("No visa sponsorship","visa sponsorship","location_eligible",True),
             ("Not open to India","India","india_eligible",True),
+            ("Visa sponsorship is not available","Visa sponsorship","location_eligible",True),
+            ("Visa sponsorship unavailable","Visa sponsorship","location_eligible",True),
+            ("Remote work is prohibited","Remote work","fully_remote",True),
         ]
         for text, quote, field, value in cases:
             with self.subTest(text=text, quote=quote):
