@@ -1,5 +1,9 @@
 # Project status
 
+## Phase 2 discovery and screening - 19 December 2026
+
+The [review guide](docs/DISCOVERY.md) covers the new evidence store, authorized inputs, location policy and upgrade procedure. The local full suite passed 134 tests including 17 Phase 2 tests. Public previews processed 497 listings with zero reservations. Controlled CLI and concurrent runs each proved single reservation and no submission. No production application or live AI execution was part of this validation.
+
 ## Phase 1 integration - 19 December 2026
 
 The integrated code includes the scheduler, read-only mail review, evidence extraction, browser fixtures, assisted handoffs and cross-path attempt guard. Production submission, verified employer receipts, unattended ChatGPT, Android deployment and cloud fallback remain unverified. Follow the [current roadmap](DEVELOPMENT_ROADMAP.md) for remaining work and [README](README.md) for test commands.

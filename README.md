@@ -11,7 +11,9 @@ Use Python 3.12 in an isolated environment. Run from the repository root. Keep t
 3. Run `python agent_cli.py --agent gemini --json private/jobs.json` and then `python reporting.py`. The agent name identifies a reservation owner. No model call is needed. Reports are written under reports/YYYY-MM-DD/.
 4. For approved public feeds use `--greenhouse BOARD COMPANY` or `--lever BOARD COMPANY us` (or eu). Missing salary, skills or other facts may require review. Optional AI analysis is advisory and must use public text only.
 
-The target is 12-15 applications per agent per day, subject to eligibility. Default reservation capacity is 15. Full-time roles require at least 55% skill overlap and confirmed annual pay of INR 10 lakh. Pune and fully remote roles rank first. Check geographic restrictions manually. Screening currently rejects candidates below three years even though policy calls this a preference.
+The target is 12-15 applications per agent per day, subject to eligibility. Default reservation capacity is 15. Full-time roles require at least 55% skill overlap and confirmed annual pay of INR 10 lakh. Pune and fully remote roles rank first. Remote roles need explicit India eligibility. Other locations require verified eligibility and rank after Pune and eligible remote roles. Three years is a preference. The employer minimum remains binding.
+
+See [discovery and vacancy review](docs/DISCOVERY.md) for a reproducible CLI example, evidence rules, deduplication, reporting and database upgrade notes.
 
 ## Verification
 

@@ -1,22 +1,26 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
-from engine import canonical
-from screening import screen, identity
+from urllib.error import HTTPError
+from discovery.identity import aliases
+from screening import screen
 from .normalizer import normalize
 
 def freshness(job):
     try:
         value=datetime.fromisoformat(job.get("updated_at") or "")
         return value.timestamp() if value.tzinfo else 0
-    except (ValueError,TypeError,OverflowError):
+    except (ValueError,TypeError,OverflowError,OSError):
         return 0
 
-def discover(sources,profile):
+def discover(sources,profile, *, reviews=None):
     errors=[]
     rows=[]
     def fetch(source):
         try:
             return source,source.fetch(),None
+        except HTTPError as exc:
+            exc.close()
+            return source, [], "HTTP " + str(exc.code)
         except Exception as exc:
             return source,[],type(exc).__name__
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -26,18 +30,19 @@ def discover(sources,profile):
             for item in items:
                 try:
                     job=normalize(item,source.name)
+                    if reviews is not None:
+                        job = reviews.observe(job)
                     rows.append({"job":job,**screen(profile,job)})
                 except (ValueError,TypeError,KeyError) as exc:
                     errors.append({"source":source.name,"error":str(exc)})
     rows.sort(key=lambda r:(not r["eligible"],r["priority"],-(r["skill_score"] or 0),-freshness(r["job"]),r["job"]["url"]))
-    seen_keys,seen_urls=set(),set()
+    seen=set()
     unique=[]
     for row in rows:
-        key=identity(row["job"])
-        url=canonical(row["job"]["url"])
-        if key in seen_keys or url in seen_urls:
+        names = aliases(row["job"])
+        duplicate = bool(names & seen)
+        seen.update(names)
+        if duplicate:
             continue
-        seen_keys.add(key)
-        seen_urls.add(url)
         unique.append(row)
     return {"jobs":unique,"errors":errors,"duplicates":len(rows)-len(unique)}

@@ -1,38 +1,45 @@
 """Adapters for authorized exports and public employer ATS feeds."""
 import json
 from pathlib import Path
-from urllib.request import urlopen, Request
+from html import unescape
 from urllib.parse import quote
 import re
-from portals.lever import SITE_PATTERN, iter_postings
+from portals.lever import SITE_PATTERN, iter_postings, _read_json
 
 class JsonSource:
     def __init__(self,path):
         self.path=Path(path)
         self.name=self.path.name
     def fetch(self):
-        rows=json.loads(self.path.read_text(encoding="utf-8"))
+        with self.path.open("rb") as stream:
+            data = stream.read(25_000_001)
+        if len(data) > 25_000_000:
+            raise ValueError("Export too large")
+        rows=json.loads(data)
         if not isinstance(rows,list):
             raise ValueError("Expected a list of jobs")
         return rows
 
 class GreenhouseSource:
     def __init__(self,board,company):
-        if not re.fullmatch(r"[A-Za-z0-9_-]+",board):
+        if not isinstance(board, str) or not re.fullmatch(r"[A-Za-z0-9_-]+",board):
             raise ValueError("Invalid board")
-        self.board,self.company=board,company
+        if not isinstance(company, str) or not company.strip():
+            raise ValueError("Missing Greenhouse company")
+        self.board,self.company=board,company.strip()
         self.name="greenhouse:"+board
     def fetch(self):
         url="https://boards-api.greenhouse.io/v1/boards/"+quote(self.board)+"/jobs?content=true"
-        with urlopen(Request(url,headers={"User-Agent":"UniversalJobAgent/0.1"}),timeout=20) as response:
-            raw=response.read(25_000_001)
-        if len(raw)>25_000_000:
-            raise ValueError("Feed too large")
+        data = _read_json(url, 25_000_000)
+        if not isinstance(data, dict) or not isinstance(data.get("jobs"), list):
+            raise ValueError("Invalid Greenhouse response")
         return [{"company":self.company,"title":j["title"],"url":j["absolute_url"],
-                 "location":j.get("location",{}).get("name"),"employer_id":self.name,
+                 "location":(j.get("location") or {}).get("name"),"employer_id":self.name,
                  "requisition_id":str(j["id"]),"source":self.name,
-                 "updated_at":j.get("updated_at"),"description":j.get("content","")}
-                for j in json.loads(raw)["jobs"]]
+                 "minimum_experience":None, "updated_at":j.get("updated_at"),
+                 "employer_reference":str(j["requisition_id"]).strip() if j.get("requisition_id") else None,
+                 "description":unescape(j.get("content") or "")}
+                for j in data["jobs"]]
 
 
 class LeverSource:
@@ -60,6 +67,23 @@ class LeverSource:
                 raise ValueError("Invalid Lever title or categories")
             if not isinstance(description, str):
                 raise ValueError("Invalid Lever description")
+            sections = posting.get("lists") or []
+            if not isinstance(sections, list) or any(not isinstance(s, dict) for s in sections):
+                raise ValueError("Invalid Lever requirements")
+            parts = [description]
+            for section in sections:
+                parts.extend([section.get("text", ""), section.get("content", "")])
+            parts.extend([posting.get("additionalPlain") or "", posting.get("salaryDescriptionPlain") or ""])
+            if any(not isinstance(part, str) for part in parts):
+                raise ValueError("Invalid Lever section")
+            description = "\n".join(part for part in parts if part)
+            salary = posting.get("salaryRange") or {}
+            annual = None
+            if isinstance(salary, dict) and salary.get("currency") == "INR" and salary.get("interval") == "per-year":
+                low, high = salary.get("min"), salary.get("max")
+                if (type(low) in (int,float) and 0 < low <= 1e12 and
+                        (high is None or (type(high) in (int,float) and low <= high <= 1e12))):
+                    annual = low
             location = categories.get("location")
             commitment = categories.get("commitment")
             if any(value is not None and not isinstance(value, str)
@@ -76,7 +100,8 @@ class LeverSource:
                 "location": location,
                 "employment_type": employment_type,
                 "description": description,
-                "annual_salary_min_inr": None,
+                "annual_salary_min_inr": annual,
+                "fully_remote": True if posting.get("workplaceType") == "remote" else None,
                 "minimum_experience": None,
                 "employer_id": self.name,
                 "requisition_id": posting["id"].lower(),
