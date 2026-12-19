@@ -2,6 +2,12 @@
 
 Use this page for current work, [role assignments](docs/AGENT_TASKS.md) for ownership and [project status](PROJECT_STATUS.md) for historical evidence. Earlier milestone descriptions record conditions at the time they were written.
 
+## Phase 9 / Android activation and candidate pilot
+
+The [activation command](deployment/README.md#phase-9-android-activation) checks the primary, rehearses a temporary run, installs Cronie and boot integration, and verifies the installation. The tick record distinguishes recent activity from installed files. Pilot approval now covers the exact reserved vacancy and owner alongside the form, resume and answers. Rehearsal results are separate from real device and employer evidence.
+
+Outstanding acceptance requires the physical Termux primary, locked-screen and restart observations, authorized account configuration, a verified candidate and eligible posting, and the [single-use receipt workflow](docs/RELEASE.md). No secondary host or automatic submission is enabled.
+
 ## Phase 8 / production integration
 
 The [production checks](deployment/README.md#phase-8-production-checks) separate public source availability from private deployment. A live public feed check and synthetic candidate dry run succeeded. No active Android checkout, authorized mailbox, independent live provider results or approved application evidence were available in the integration workspace. A green public workflow cannot close those items. Keep expansion disabled until the [release gates](docs/RELEASE.md) are met.

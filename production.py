@@ -10,7 +10,7 @@ import subprocess
 
 from deployment.install import ENTRY
 from engine import CONFIG
-from operations import check
+from operations import check, TICK_STATES
 from recovery import audit, readonly
 from reporting import IST
 
@@ -58,9 +58,21 @@ def daily_evidence(root, day):
         return mail == "disabled" or synced, synced
 
 
+def tick_evidence(private, now):
+    try:
+        data = read_json(private/"last_tick.json", 512)
+        if data["state"] not in TICK_STATES:
+            return None
+        stamp = datetime.fromisoformat(data["time"])
+        age = (now - stamp).total_seconds()
+        return {"state": data["state"], "time": stamp.astimezone(IST).isoformat(), "recent": 0 <= age <= 900}
+    except INVALID:
+        return None
+
+
 def inspect_host(root, now=None):
     day = (now or datetime.now(IST)).astimezone(IST).date().isoformat()
-    result = dict(day_ist=day, scheduler_configured=False, termux_installed=False,
+    result = dict(last_tick=None, day_ist=day, scheduler_configured=False, termux_installed=False,
                   today_complete=False, gmail_synced=False, providers_verified=False,
                   reviewer_key_present=False, private_resume_present=False,
                   pilot_verified=False, reconciliation_pending=None, ledger_valid=False,
@@ -68,6 +80,7 @@ def inspect_host(root, now=None):
     private = root / "private"
     if not private.is_dir() or private.is_symlink():
         return result
+    result["last_tick"] = tick_evidence(private, now or datetime.now(IST))
     try:
         result["scheduler_configured"] = check(root)["ready"]
     except INVALID:
@@ -115,4 +128,6 @@ if __name__ == "__main__":
     print(json.dumps(result, indent=2))
     required = ("scheduler_configured", "termux_installed", "today_complete", "gmail_synced",
                 "providers_verified", "pilot_verified", "ledger_valid")
-    raise SystemExit(int(not all(result[k] for k in required) or result["reconciliation_pending"]))
+    tick = result["last_tick"]
+    active = tick and tick["recent"] and tick["state"] in ("complete", "already_reported")
+    raise SystemExit(int(not active or not all(result[k] for k in required) or result["reconciliation_pending"]))

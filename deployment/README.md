@@ -2,13 +2,25 @@
 
 This runner performs discovery, screening, reservations, optional read-only mail sync and local reporting. It never sends mail or submits applications. Keep only one primary. An authenticated shared coordinator and verified zero-cost operation are prerequisites for adding a second host. No cloud resources are provisioned.
 
+## Phase 9 Android activation
+
+Use the reviewed develop checkout under Termux home. Do not unpack a release over a running checkout. Preserve the original ledger and stop other writers before upgrading. See the [recovery runbook](../docs/RELEASE.md). If this is the first installation, prepare the device and private configuration below before activation.
+
+1. Run `python android_deploy.py trial`. The temporary fixture exercises the pre-08:00 boundary, one due run, duplicate handling, all four report files and replay protection. It needs no account or network connection.
+2. Optionally run `python android_deploy.py public-trial` to use the public GitLab and Zoox sources with a temporary synthetic profile. Both rehearsals use a simulated IST clock and delete temporary state. Neither authorizes an application.
+3. On the single primary with its own reviewed, enabled configuration, run `python android_deploy.py activate`. This checks the target and commands, configuration and existing ledger, runs the isolated fixture, invokes the boot script and verifies the managed entry and daemon. It does not supply missing private files. Avoid concurrent cron edits. If verification fails, the installer restores the previous crontab when unchanged since installation. Inspect the daemon and wake lock separately. Never stop a shared daemon to undo one entry.
+4. After the next five-minute boundary run `python production.py`. The last_tick field contains only the most recent wrapper state, IST time and freshness within 15 minutes. A manual wrapper run also writes private/last_tick.json. This record alone cannot prove automatic execution, screen lock or reboot. Check the actual timestamps and report counts using the acceptance steps below. Missing mail, provider or pilot evidence keeps the full production check nonzero.
+5. For the real application follow [the pilot runbook](../docs/RELEASE.md). The private scheduler does not submit. The browser inspection workflow requires a supported browser environment. The rehearsal does not establish Playwright availability on Android. Keep a single authoritative ledger and never synchronize a running database.
+
+No ledger migration is required. To undo activation, follow Disable and roll back below. A previous release will ignore last_tick.json. Discard unconsumed preparation tokens across versions and preview again. Never reapply after an existing handoff.
+
 ## Prepare a private trial
 
 1. Use a reviewed checkout at ~/universal-job-agent inside Termux private storage. Install Python, Git, Cronie, procps, Termux:API tools as needed for termux-wake-lock and a compatible Termux:Boot. Open Termux:Boot once. Confirm the wake-lock command works and allow background execution. A wake lock consumes power.
 2. From the checkout run `umask 077`, `mkdir -p private` and `chmod 700 private`. Start with synthetic skills in private/profile.json and an authorized test array in private/jobs.json. Never use shared Android storage or Git to move secrets or ledgers.
 3. Copy deployment/scheduler.example.json to private/scheduler.json. Leave mail and providers off for the first trial. Set sources to `[{"kind":"json","path":"private/jobs.json"}]`. Approved public alternatives use kind greenhouse or lever, board and company, with optional Lever region us or eu. Enable the primary only after checking that no other host is running.
 4. Run `python operations.py --check`. This checks local inputs and selected dependencies without contacting services. It cannot prove authentication, cost, source availability or background execution. Run `python operations.py` for a manual trial after 08:00 IST. Inspect `python scheduler.py --history` and reports/YYYY-MM-DD/consolidated.json. Each of the three worker reports and the final consolidated file is replaced atomically. Delivery is local only.
-5. Review `crontab -l` and existing boot scripts. Run `python deployment/install.py` and then `sh deployment/termux-boot.sh`. The installer preserves unrelated entries, refuses custom tick lines and checks the managed boot file. Avoid editing cron concurrently. It schedules one tick every five minutes. Use operations.py as the only scheduled entry point.
+5. Review `crontab -l` and existing boot scripts. Run `python android_deploy.py activate`. The installer preserves unrelated entries, refuses custom tick lines and checks the managed boot file. Avoid editing cron concurrently. It schedules one tick every five minutes. Use operations.py as the only scheduled entry point.
 
 ## Device acceptance and recovery
 

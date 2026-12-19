@@ -27,6 +27,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: |
           sh deployment/test-termux.sh
+          sh deployment/test-activation.sh
           python -m playwright install --with-deps chromium
       - if: runner.os == 'Windows'
         run: python -m playwright install chromium

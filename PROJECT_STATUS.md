@@ -1,5 +1,9 @@
 # Project status
 
+## Phase 9 - 19 December 2026
+
+The isolated deployment rehearsal exercised the 08:00 IST boundary and same-day replay. A duplicate fixture yielded one reservation. Public reads produced 497 distinct observations per worker, no eligible matches for the synthetic profile and zero submissions. The software checks use a simulated clock. No connected Android target, private ledger, verified application inputs or employer receipt were available. No device or employer acceptance is claimed.
+
 ## Phase 8 - 19 December 2026
 
 Live public reads returned 225 distinct GitLab openings and 272 Zoox openings. Three duplicate records were grouped. The isolated dry run used a synthetic profile with React, JavaScript and three years of experience. All three workers processed the same 497 distinct openings, with zero eligible jobs, reservations or submissions. A second tick reused the published report. These results do not establish a real candidate match. No private workflow ran on GitHub.

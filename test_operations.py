@@ -179,6 +179,23 @@ class OperationsTests(unittest.TestCase):
         self.assertEqual(cron, "0 0 * * * old-job\n")
         self.assertFalse(boot.exists())
 
+    def test_failed_cron_install_removes_only_new_boot_file(self):
+        import subprocess
+        from deployment.install import manage
+        source = self.root/"universal-job-agent/deployment/termux-boot.sh"
+        source.parent.mkdir(parents=True)
+        source.write_bytes(b"# fixture")
+        boot = self.root/".termux/boot/universal-job-agent"
+        for existing in (False, True):
+            if existing:
+                boot.parent.mkdir(parents=True, exist_ok=True)
+                boot.write_bytes(source.read_bytes())
+            runner = MagicMock(side_effect=[subprocess.CompletedProcess([],0,"",""),
+                                             subprocess.CalledProcessError(1, ["crontab"])])
+            with self.assertRaises(subprocess.CalledProcessError):
+                manage(self.root, False, runner)
+            self.assertEqual(boot.exists(), existing)
+
     def test_unknown_crontab_error_preserves_jobs(self):
         from deployment.install import manage
         run = MagicMock()

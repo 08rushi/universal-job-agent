@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sqlite3
+import tempfile
 from contextlib import closing
 from datetime import datetime, time
 from importlib.util import find_spec
@@ -106,10 +107,27 @@ def daily(root, now, settings, worker, resume_mail):
     return {"state": "complete" if ok else "partial", **status}
 
 
+TICK_STATES = {"early", "busy", "already_reported", "complete", "partial", "failed"}
+
+
+def record_tick(private, result, now):
+    state = result["state"]
+    if state not in TICK_STATES or private.is_symlink():
+        raise ValueError("Invalid tick")
+    fd, name = tempfile.mkstemp(dir=private)
+    try:
+        with os.fdopen(fd, "w", encoding="utf8") as stream:
+            json.dump({"time": now.astimezone(IST).isoformat(), "state": state}, stream)
+        os.replace(name, private / "last_tick.json")
+    finally:
+        Path(name).unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--cron", action="store_true")
     mode.add_argument("--resume-mail", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
@@ -117,6 +135,11 @@ def main():
         result = check(ROOT) if args.check else cycle(ROOT, resume_mail=args.resume_mail)
     except Exception as exc:
         result = {"state": "failed", "error": type(exc).__name__}
+    if args.cron:
+        try:
+            record_tick(ROOT / "private", result, datetime.now(IST))
+        except (OSError, ValueError):
+            result = {"state": "failed", "error": "TickRecordError"}
     if result.get("state") not in ("early", "busy", "already_reported"):
         print(json.dumps({"time": datetime.now(IST).isoformat(), **result}))
     return int(result.get("state") in ("failed", "partial") or result.get("ready") is False)
