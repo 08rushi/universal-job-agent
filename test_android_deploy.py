@@ -53,6 +53,52 @@ class AndroidDeploymentTests(unittest.TestCase):
             self.assertEqual(cron, old)
             self.assertFalse((home/".termux/boot/universal-job-agent").exists())
 
+    def test_ambiguous_crontab_timeout(self):
+        from deployment.install import manage
+        import subprocess
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            source = home / "universal-job-agent/deployment/termux-boot.sh"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"# boot")
+            original = "0 1 * * * existing\n"
+            cron = original
+            def run(argv, **kwargs):
+                nonlocal cron
+                if argv[-1] == "-":
+                    cron = kwargs["input"]
+                    if cron != original:
+                        raise subprocess.TimeoutExpired(argv, 15)
+                return subprocess.CompletedProcess(argv, 0, cron, "")
+            with self.assertRaises(subprocess.TimeoutExpired):
+                manage(home, False, run)
+            self.assertEqual(cron, original)
+            self.assertFalse((home/".termux/boot/universal-job-agent").exists())
+
+    def test_ledger_loss_never_reinitializes(self):
+        from android_deploy import ensure_ledger
+        from operations import require_primary_ledger
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            private = root/"private"
+            private.mkdir(mode=0o700)
+            with self.assertRaises(ValueError):
+                ensure_ledger(root, False)
+            for marker in ("provider_runs.sqlite", "last_tick.json", "recovery-backup", "cycle.sqlite"):
+                path = private/marker
+                path.touch()
+                with self.assertRaises(ValueError):
+                    ensure_ledger(root, True)
+                path.unlink()
+            self.assertFalse((private/"jobs.sqlite").exists())
+            with self.assertRaises(ValueError):
+                require_primary_ledger(private)
+            ensure_ledger(root, True)
+            require_primary_ledger(private)
+            ensure_ledger(root, False)
+            with self.assertRaises(ValueError):
+                ensure_ledger(root, True)
+
     def test_non_termux_never_activates(self):
         with patch.dict("os.environ", {}, clear=True), patch("android_deploy.manage") as manage:
             with self.assertRaises(ValueError):

@@ -33,7 +33,7 @@ from unittest.mock import patch
 from android_deploy import ROOT, activate
 # Only the physical device check is stubbed. Run real preflight, rehearsal and installer.
 with patch("android_deploy.validate_target"):
-    assert activate(ROOT)["installed"]
+    assert activate(ROOT, first_install=True)["installed"]
     assert activate(ROOT)["installed"]
 PY
 test "$(grep -c termux-tick "$HOME/tab")" = 1

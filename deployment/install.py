@@ -41,12 +41,19 @@ def manage(home, remove, run=subprocess.run, *, verify=None):
             raise RuntimeError("Installation could not be verified")
         if remove:
             boot.unlink(missing_ok=True)
-    except (OSError, RuntimeError, subprocess.SubprocessError):
-        if written and not remove:
-            latest = run(["crontab", "-l"], capture_output=True, text=True, check=True, timeout=15)
-            if latest.stdout != updated:
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        ambiguous = isinstance(exc, subprocess.TimeoutExpired) and updated is not None
+        if (written or ambiguous) and not remove:
+            latest = run(["crontab", "-l"], capture_output=True, text=True,
+                         env={**os.environ, "LC_ALL": "C"}, timeout=15)
+            absent = (latest.returncode == 1 and not latest.stdout
+                      and latest.stderr.startswith("no crontab for "))
+            if latest.returncode and not absent:
+                raise RuntimeError("Cannot verify current cron state. Inspect manually.")
+            if latest.stdout == updated:
+                run(["crontab", "-"], input=current.stdout, text=True, check=True, timeout=15)
+            elif latest.stdout != current.stdout:
                 raise RuntimeError("Concurrent cron edit. Inspect manually.")
-            run(["crontab", "-"], input=current.stdout, text=True, check=True, timeout=15)
         if created:
             boot.unlink(missing_ok=True)
         raise

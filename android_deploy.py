@@ -70,15 +70,37 @@ def validate_target(root):
             raise ValueError("Missing Termux command")
 
 
-def activate(root):
+def ensure_ledger(root, first_install):
+    private = root / "private"
+    ledger = private / "jobs.sqlite"
+    if any((private/name).is_symlink() for name in ("jobs.sqlite", "provider_runs.sqlite", "cycle.sqlite")):
+        raise ValueError("Linked ledger")
+    if ledger.is_file():
+        if first_install:
+            raise ValueError("Ledger already present")
+        return
+    if not first_install:
+        raise ValueError("Missing primary ledger")
+    if ((root/"reports").exists() or any(
+            ".sqlite" in p.name or p.name.startswith(("recovery-", "scheduler.log"))
+            or p.name in ("last_tick.json", "receipt.json", "challenge.json")
+            for p in private.iterdir())):
+        raise ValueError("Prior activity found. Recover the original ledger.")
+    with ledger.open("xb"):
+        pass
+    Scheduler(ledger)
+
+
+def activate(root, *, first_install=False):
     validate_target(root)
     private = root/"private"
     if not check(root)["ready"]:
         raise ValueError("Failed private configuration check")
     trial(root)
+    ensure_ledger(root, first_install)
     with closing(sqlite3.connect(private/"cycle.sqlite", timeout=0)) as lock:
         lock.execute("BEGIN IMMEDIATE")
-        if (private/"jobs.sqlite").exists() and audit(private)["needs_reconciliation"]:
+        if audit(private)["needs_reconciliation"]:
             raise ValueError("Reconcile previous work")
         subprocess.run(["sh", "deployment/termux-boot.sh"], cwd=root, check=True,
                        timeout=20, capture_output=True)
@@ -89,10 +111,13 @@ def activate(root):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["trial", "public-trial", "activate"])
+    parser.add_argument("--first-install", action="store_true", help="Initialize only a new primary")
     args = parser.parse_args()
+    if args.first_install and args.action != "activate":
+        parser.error("--first-install only applies to activate")
     os.umask(0o077)
     try:
-        result = activate(ROOT) if args.action == "activate" else trial(ROOT, public=args.action == "public-trial")
+        result = activate(ROOT, first_install=args.first_install) if args.action == "activate" else trial(ROOT, public=args.action == "public-trial")
     except (ValueError, RuntimeError, OSError, TypeError, KeyError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(json.dumps({"action": args.action, "error": type(exc).__name__,
                           "next": "Check configuration, ledger, cron and boot files before retrying."}))

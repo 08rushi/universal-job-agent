@@ -123,6 +123,16 @@ def record_tick(private, result, now):
         Path(name).unlink(missing_ok=True)
 
 
+def require_primary_ledger(private):
+    from recovery import readonly
+    if private.is_symlink():
+        raise ValueError("Linked private directory")
+    with closing(readonly(private/"jobs.sqlite")) as db:
+        if not db.execute("""SELECT 1 FROM sqlite_master WHERE type='table'
+                          AND name IN ('scheduled_runs','claims')""").fetchone():
+            raise ValueError("Missing ledger schema")
+
+
 def main():
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group()
@@ -132,6 +142,8 @@ def main():
     args = parser.parse_args()
     os.umask(0o077)
     try:
+        if args.cron:
+            require_primary_ledger(ROOT / "private")
         result = check(ROOT) if args.check else cycle(ROOT, resume_mail=args.resume_mail)
     except Exception as exc:
         result = {"state": "failed", "error": type(exc).__name__}
