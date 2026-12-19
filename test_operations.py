@@ -103,6 +103,32 @@ class OperationsTests(unittest.TestCase):
         for key in ("pending", "matched", "today"):
             self.assertTrue(review.tracker.contains(key))
 
+    def test_overnight_mail_and_repeated_truncation(self):
+        self.configure(gmail=True)
+        ids = iter(["one", "two"])
+        def add_page(private):
+            yesterday = self.now - timedelta(hours=16)
+            MailTracker(self.db).ingest({"id": next(ids), "internalDate": int(yesterday.timestamp()*1000)})
+            return {"truncated": True}
+        with patch("operations.sync_mail", side_effect=add_page):
+            cycle(self.root, self.now)
+            result = cycle(self.root, self.now, resume_mail=True)
+        self.assertEqual(result["state"], "partial")
+        self.assertEqual(self.report()["email_hints"], [])
+        self.assertEqual(self.report()["newly_imported_hints"], [{"category": "review", "count": 2}])
+
+    def test_legacy_mailbox_requires_confirmation(self):
+        tracker = MailTracker(self.db)
+        tracker.ingest({"id": "legacy"})
+        api = MagicMock()
+        users = api.users.return_value
+        users.getProfile.return_value.execute.return_value = {"emailAddress": "a@example.invalid"}
+        users.messages.return_value.list.return_value.execute.return_value = {}
+        with self.assertRaises(ValueError):
+            incremental(api, tracker)
+        users.messages.return_value.list.assert_not_called()
+        incremental(api, tracker, confirm_existing=True)
+
     def test_overlap(self):
         with closing(sqlite3.connect(self.private / "cycle.sqlite")) as lock:
             lock.execute("BEGIN IMMEDIATE")

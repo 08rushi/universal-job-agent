@@ -90,11 +90,11 @@ def daily(root, now, settings, worker, resume_mail):
                     mail = "truncated" if sync_mail(private)["truncated"] else "complete"
                 except Exception:
                     mail = "failed"
-            db.execute("UPDATE daily_operations SET gmail=? WHERE day=?", (mail, day))
+            db.execute("UPDATE daily_operations SET gmail=?,published=NULL WHERE day=?", (mail, day))
     status = {"gmail": mail, "runs": states, "initial_providers": json.loads(original)}
     signature = json.dumps(status, sort_keys=True)
     files = [root / "reports" / day / (a + ".json") for a in [*states, "consolidated"]]
-    if published == signature and all(f.is_file() for f in files):
+    if not resume_mail and published == signature and all(f.is_file() for f in files):
         return {"state": "already_reported", **status}
     report = build_report(scheduler.path, day)
     report["operations"] = status

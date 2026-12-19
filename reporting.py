@@ -37,7 +37,10 @@ def build_report(db,day):
         metrics=conn.execute("SELECT agent,payload FROM run_metrics WHERE day=?",(day.isoformat(),)).fetchall()
         mail=conn.execute("SELECT category,job_key IS NOT NULL,count(*) FROM mail_events WHERE received_ms>=? AND received_ms<? GROUP BY category,job_key IS NOT NULL",(int(start.timestamp()*1000),int(end.timestamp()*1000))).fetchall()
         reviewed=conn.execute("SELECT r.decision,m.category,count(*) FROM mail_reviews r JOIN mail_events m ON m.message_id=r.message_id WHERE m.received_ms>=? AND m.received_ms<? GROUP BY r.decision,m.category",(int(start.timestamp()*1000),int(end.timestamp()*1000))).fetchall()
-        operations = {}
+        imports = conn.execute("""SELECT m.category,count(*) FROM mail_imports i
+            JOIN mail_events m ON i.message_id=m.message_id WHERE i.day=? GROUP BY m.category""",
+            (day.isoformat(),)).fetchall()
+        operations = {"newly_imported_hints": [{"category": c, "count": n} for c, n in imports]}
         if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='daily_operations'").fetchone():
             row = conn.execute("SELECT gmail,providers FROM daily_operations WHERE day=?", (day.isoformat(),)).fetchone()
             if row:

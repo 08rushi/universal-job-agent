@@ -67,7 +67,7 @@ def sync(api,tracker,max_pages=5, *, query="newer_than:30d " + FILTER, page=None
         seen.add(page)
     return {"added":added,"skipped_existing":skipped,"truncated":bool(page),"summary":tracker.summary()}
 
-def incremental(api, tracker, max_pages=5, *, restart=False):
+def incremental(api, tracker, max_pages=5, *, restart=False, confirm_existing=False):
     """Checkpoint complete filtered pages only. Replayed messages deduplicate by id."""
     address = api.users().getProfile(userId="me").execute()["emailAddress"]
     owner = hashlib.sha256(address.strip().casefold().encode()).hexdigest()
@@ -77,6 +77,9 @@ def incremental(api, tracker, max_pages=5, *, restart=False):
         db.execute("""CREATE TABLE IF NOT EXISTS gmail_cursor(
             id INTEGER PRIMARY KEY CHECK(id=1), owner TEXT, since INTEGER,
             until_ts INTEGER, page TEXT, revision INTEGER)""")
+        if (not confirm_existing and not db.execute("SELECT 1 FROM gmail_cursor").fetchone()
+                and db.execute("SELECT 1 FROM mail_events LIMIT 1").fetchone()):
+            raise ValueError("Verify mailbox ownership before using --confirm-existing-mailbox")
         db.execute("INSERT OR IGNORE INTO gmail_cursor VALUES(1,?,?,NULL,NULL,0)",
                    (owner, now - 30 * 86400))
         account, since, until, page, revision = db.execute(
@@ -108,6 +111,7 @@ def incremental(api, tracker, max_pages=5, *, restart=False):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--authorize",action="store_true")
+    p.add_argument("--confirm-existing-mailbox", action="store_true")
     p.add_argument("--restart-window", action="store_true")
     a=p.parse_args()
     root=Path(__file__).resolve().parent/"private"
@@ -116,6 +120,6 @@ def main():
     if a.authorize:
         print("Read-only OAuth configured")
     else:
-        print(json.dumps(incremental(api,MailTracker(root/"jobs.sqlite"),restart=a.restart_window),indent=2))
+        print(json.dumps(incremental(api,MailTracker(root/"jobs.sqlite"),restart=a.restart_window, confirm_existing=a.confirm_existing_mailbox),indent=2))
 if __name__=="__main__":
     main()
