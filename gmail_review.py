@@ -24,6 +24,18 @@ class Review:
             if job_key is not None and not db.execute("SELECT 1 FROM jobs WHERE job_key=?",(job_key,)).fetchone():
                 raise ValueError("Unknown job")
             db.execute("INSERT INTO mail_reviews(message_id,decision,job_key) VALUES(?,?,?)",(message_id,decision,job_key))
+    def prune_dismissed(self, days):
+        if type(days) is not int or days < 31:
+            raise ValueError("Keep more than the bootstrap window")
+        with closing(self.tracker.ledger.connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            ids = db.execute("""SELECT message_id FROM mail_reviews
+                WHERE decision='dismissed' AND reviewed_at < datetime('now', ?)""",
+                (f"-{days} days",)).fetchall()
+            db.executemany("DELETE FROM mail_reviews WHERE message_id=?", ids)
+            db.executemany("DELETE FROM mail_events WHERE message_id=?", ids)
+            return len(ids)
+
     def draft(self,message_id):
         with closing(self.tracker.ledger.connect()) as db:
             row=db.execute("""SELECT j.company,j.title FROM mail_reviews r JOIN jobs j ON j.job_key=r.job_key
@@ -34,3 +46,36 @@ class Review:
         return {"subject":"Follow-up on "+title.replace("\r"," ").replace("\n"," "),
                 "body":f"Hello,\n\nI am writing to follow up regarding the {title} opportunity at {company}. Could you please share any updates or next steps?\n\nThank you for your time.\n",
                 "recipient":None,"approval_required":True,"sent":False}
+
+
+def main():
+    import argparse
+    import json
+    from pathlib import Path
+
+    parser = argparse.ArgumentParser()
+    actions = parser.add_mutually_exclusive_group(required=True)
+    actions.add_argument("--pending", action="store_true")
+    actions.add_argument("--match", nargs=2, metavar=("MESSAGE", "JOB"))
+    actions.add_argument("--dismiss", metavar="MESSAGE")
+    actions.add_argument("--draft", metavar="MESSAGE")
+    actions.add_argument("--prune-dismissed", type=int, metavar="DAYS")
+    args = parser.parse_args()
+    review = Review(Path(__file__).resolve().parent / "private/jobs.sqlite")
+    if args.pending:
+        result = review.pending()
+    elif args.match:
+        review.decide(args.match[0], "matched", args.match[1])
+        result = {"decision": "matched"}
+    elif args.dismiss:
+        review.decide(args.dismiss, "dismissed")
+        result = {"decision": "dismissed"}
+    elif args.draft:
+        result = review.draft(args.draft)
+    else:
+        result = {"removed": review.prune_dismissed(args.prune_dismissed)}
+    print(json.dumps(result))
+
+
+if __name__ == "__main__":
+    main()

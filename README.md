@@ -2,6 +2,10 @@
 
 A Python job-search assistant for a single private SQLite workspace. It discovers vacancies, screens verified facts, reserves jobs across three agent identities and produces daily reports. The scheduled path runs in dry-run mode. A reservation, candidate report or HTTP acknowledgement does not establish a verified application.
 
+## Daily operation
+
+Follow the [single-host runbook](deployment/README.md) for the disabled-by-default Termux runner, provider checks, Gmail setup and recovery. Run `python operations.py --check` before scheduling. The live Android and OAuth trials remain pending.
+
 ## Local dry run
 
 Use Python 3.12 in an isolated environment. Run from the repository root. Keep the verified profile, resume, answers, mailbox credentials and database under ignored private/ storage. Never commit them.
