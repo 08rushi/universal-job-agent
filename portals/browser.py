@@ -5,12 +5,12 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from portals.adapters import route
 
+from portals.form_plan import schema
+
+
 def inspect_fields(page):
-    return page.locator("input, textarea, select").evaluate_all("""els => els.filter(e => e.type !== 'hidden').map(e => ({
-      name:e.name, id:e.id, type:e.type, required:e.required,
-      label:Array.from(e.labels || []).map(l=>l.innerText).join(' '),
-      disabled:e.disabled
-    }))""")
+    return schema(page)
+
 
 def prepare_fixture(page,answers,resume):
     # This writer is deliberately limited to a synthetic local document.

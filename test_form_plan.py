@@ -1,3 +1,4 @@
+from browser_fixture import launch_browser
 import unittest
 from tempfile import TemporaryDirectory
 from pathlib import Path
@@ -11,7 +12,7 @@ except ImportError:
 class FormPlanTests(unittest.TestCase):
     def test_dynamic_controls(self):
         with TemporaryDirectory() as tmp, sync_playwright() as pw:
-            browser=pw.chromium.launch(channel="msedge",headless=True)
+            browser=launch_browser(pw)
             try:
                 page=browser.new_page()
                 page.set_content('<form><input name="name" required><input name="email" type="email" required><input name="resume" type="file" required><fieldset><legend>Work authorization</legend><label><input name="auth" type="radio" value="yes" required>Yes</label><label><input name="auth" type="radio" value="no">No</label></fieldset><select name="level" required><option value="">Choose</option><option value="junior">Junior</option></select><input name="consent" type="checkbox" required></form>')

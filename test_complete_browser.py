@@ -1,4 +1,5 @@
-﻿import unittest
+from browser_fixture import launch_browser
+import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from hashlib import sha256
@@ -20,7 +21,7 @@ class CompleteBrowserTests(unittest.TestCase):
             doc.add_paragraph("Synthetic candidate")
             doc.save(resume)
             policy=dict(private_root=tmp,expected_sha256=sha256(resume.read_bytes()).hexdigest(),allowed_formats=[".docx"],max_bytes=2000000)
-            browser=pw.chromium.launch(channel="msedge",headless=True)
+            browser=launch_browser(pw)
             try:
                 page=browser.new_page()
                 page.route("**/*",lambda route:route.abort())

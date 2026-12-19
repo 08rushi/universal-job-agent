@@ -23,3 +23,12 @@ class JobAnalysisTests(unittest.TestCase):
 
     def test_empty_listing_has_no_evidence(self):
         self.assertFalse(any(analyze(None)["evidence"].values()))
+
+    def test_shared_parser_excludes_hidden_text_before_offsets(self):
+        from job_analysis import public_text
+        source = "<style>Python</style>  SQL <script>React</script>  12 LPA"
+        text = public_text(source)
+        result = analyze(source)
+        self.assertEqual(result["suggested_skills"], ["sql"])
+        salary = result["evidence"]["salary_inr"][0]
+        self.assertEqual(text[salary["start"]:salary["end"]], "12 LPA")

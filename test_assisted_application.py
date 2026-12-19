@@ -22,6 +22,17 @@ class AssistedTests(unittest.TestCase):
         self.answers={"email":"fixture@example.invalid"}
         self.resume=self.db.parent/"valid.pdf"
         self.resume.write_bytes(b"%PDF-fixture")
+    def test_inspection_envelope_matches_reserved_job(self):
+        from assisted_cli import inspection_fields
+        url = self.job["url"]
+        envelope = dict(url=url, http_status=200, fields=self.fields, submitted=False)
+        self.assertEqual(inspection_fields(envelope, url), self.fields)
+        self.assertEqual(inspection_fields(self.fields, url), self.fields)
+        for change in (dict(url=url+"1"), dict(http_status=404), dict(submitted=True),
+                       dict(fields=[{"name":"email"}]), dict(fields=[])):
+            with self.assertRaises(ValueError):
+                inspection_fields({**envelope, **change}, url)
+
     def test_permissions(self):
         self.assertEqual(permission(self.job["url"])["mode"],"assisted")
         self.assertFalse(permission(self.job["url"])["automatic"])

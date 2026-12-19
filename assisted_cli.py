@@ -1,13 +1,39 @@
 """Interactive local candidate handoff; never writes to a remote form."""
 import argparse
+from contextlib import closing
 import json
 import getpass
 from pathlib import Path
 from assisted_application import Assisted
 from profile import load_profile
+from portals.permissions import permission
 from engine import CONFIG
 
 ROOT=Path(__file__).resolve().parent
+
+def inspection_fields(document, job_url):
+    """Accept the inspector envelope or a legacy list of full schema rows."""
+    if isinstance(document, dict):
+        urls = [job_url]
+        if permission(job_url)["portal"] == "lever":
+            urls.append(job_url.rstrip("/") + "/apply")
+        if (document.get("url") not in urls or document.get("http_status") != 200
+                or document.get("submitted") is not False):
+            raise ValueError("Expected a successful read-only inspection of this vacancy")
+        document = document.get("fields")
+    required = {"index", "name", "type", "visible", "disabled", "required",
+                "label", "group", "options", "choice"}
+    if not isinstance(document, list) or not 1 <= len(document) <= 300:
+        raise ValueError("Expected 1 to 300 inspected fields")
+    for index, field in enumerate(document):
+        if (not isinstance(field, dict) or not required.issubset(field)
+                or type(field["index"]) is not int or field["index"] != index
+                or not all(isinstance(field[k], str) for k in ("name", "type", "label", "group"))
+                or not all(type(field[k]) is bool for k in ("visible", "disabled", "required"))
+                or not isinstance(field.get("id", ""), str) or not isinstance(field["options"], list)):
+            raise ValueError("Invalid field schema. Run the current inspector again.")
+    return document
+
 
 def main():
     p=argparse.ArgumentParser()
@@ -25,7 +51,15 @@ def main():
         return
     if not args.fields or args.fields.stat().st_size>1_000_000:
         p.error("Bounded local schema file required")
-    fields=json.loads(args.fields.read_text(encoding="utf-8"))
+    with closing(a.ledger.connect()) as db:
+        row = db.execute("SELECT url FROM application_queue WHERE job_key=? AND agent=?",
+                         (args.key, args.agent)).fetchone()
+    if not row:
+        p.error("Owned reservation required")
+    try:
+        fields = inspection_fields(json.loads(args.fields.read_text(encoding="utf-8")), row[0])
+    except ValueError as exc:
+        p.error(str(exc))
     profile=load_profile(private/"profile.json")
     answers=json.loads((private/"candidate_answers.json").read_text(encoding="utf-8"))
     resume=(ROOT/answers["resume"]).resolve()
