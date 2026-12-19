@@ -2,6 +2,7 @@ import json
 from contextlib import closing
 from application_queue import ApplicationQueue
 from screening import screen
+from attempt_guard import ensure_no_attempt
 from portals.permissions import permission
 from candidate_intro import draft_intro
 from resume_attachment import prepare_attachment
@@ -12,9 +13,9 @@ def prepare_company(db,key,agent,profile,*,career_url,reviewed_host,resume,attac
         row=conn.execute('SELECT payload,state,agent FROM application_queue WHERE job_key=?',(key,)).fetchone()
         if not row or row[2]!=agent or row[1] not in ('reserved','prepared'):
             raise ValueError('Owned pending reservation required')
-        for table in ('assisted_attempts','simulated_attempts'):
-            if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone() and conn.execute('SELECT 1 FROM '+table+' WHERE job_key=?',(key,)).fetchone():
-                raise ValueError('Existing attempt requires reconciliation')
+        ensure_no_attempt(conn, key)
+        if not ApplicationQueue.current_review(conn, json.loads(row[0])):
+            raise ValueError("Vacancy changed")
     job=json.loads(row[0])
     if not screen(profile,job)['eligible']:
         raise ValueError('Job no longer eligible')

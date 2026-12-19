@@ -10,7 +10,7 @@ def inspect(url):
         return lookup(url)
     if portal=="greenhouse":
         return {**discover_questions(url),"application_url":url,"status":"manual_application"}
-    return {"portal":portal,"status":"manual_application","application_url":None,"live_submission":False,"reason":"No verified candidate submission interface"}
+    return {"portal":portal,"status":"manual_application","application_url":url,"live_submission":False,"reason":"No verified candidate submission interface"}
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("url")

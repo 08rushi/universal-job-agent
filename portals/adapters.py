@@ -4,11 +4,14 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import urlopen, Request
 
-HOSTS={"linkedin":("linkedin.com",),"naukri":("naukri.com",),"indeed":("indeed.com","indeed.co.in"),"greenhouse":("boards.greenhouse.io","job-boards.greenhouse.io"),"lever":("jobs.lever.co","jobs.eu.lever.co")}
+HOSTS={"ashby":("ashbyhq.com",), "workday":("myworkdayjobs.com","myworkdaysite.com","workday.com"),
+       "workable":("workable.com",), "linkedin":("linkedin.com",),"naukri":("naukri.com",),"indeed":("indeed.com","indeed.co.in"),"greenhouse":("boards.greenhouse.io","job-boards.greenhouse.io"),"lever":("jobs.lever.co","jobs.eu.lever.co")}
 
 def route(url):
+    if not isinstance(url,str) or "\\" in url or any(c.isspace() or ord(c)<32 for c in url):
+        raise ValueError("Invalid application URL")
     u=urlsplit(url)
-    if u.scheme!="https" or not u.hostname or u.username or u.password or u.port not in (None,443):
+    if u.scheme!="https" or not u.hostname or u.username is not None or u.password is not None or u.port not in (None,443):
         raise ValueError("Expected HTTPS application URL")
     host=u.hostname.lower()
     for portal,domains in HOSTS.items():
